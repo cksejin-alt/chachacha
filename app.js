@@ -210,19 +210,22 @@
   var TK = Object.keys(T);
   function b36(n) { n = Math.round(n); return (n < 0 ? "_" : "") + Math.abs(n).toString(36); }
   function u36(s) { return s.charAt(0) === "_" ? -parseInt(s.slice(1), 36) : parseInt(s, 36); }
-  function packShort() {
+  // all = true 이면 차수마다 후보 4곳까지 담음 (후보 보내고 물어보기용, 형식 3)
+  function packShort(all) {
     if (!state.center) return null;
     var cx = Math.round(state.center.x * 1e5), cy = Math.round(state.center.y * 1e5), parts = [];
     for (var i = 0; i < state.stops.length; i++) {
       var s = state.stops[i], p = pickOf(s);
-      if (!p || p.demo || !/^\d+$/.test(String(p.id))) return null;
+      var list = all ? [p].concat(s.cands.filter(function (c) { return c !== p; })).slice(0, 4) : [p];
+      for (var k = 0; k < list.length; k++) if (!list[k] || list[k].demo || !/^\d+$/.test(String(list[k].id))) return null;
       parts.push([b36(TK.indexOf(s.type)), b36(s.dur / 10), s.budget == null || s.budget === "" ? "" : b36(s.budget / 100),
-        b36(+p.id), b36(Math.round(p.x * 1e5) - cx), b36(Math.round(p.y * 1e5) - cy)].join("-"));
+        list.map(function (q) { return b36(+q.id) + "!" + b36(Math.round(q.x * 1e5) - cx) + "!" + b36(Math.round(q.y * 1e5) - cy); }).join("~")].join("-"));
     }
-    return ["2", b64e(state.area || ""), b36(cx), b36(cy), b36(state.people), (state.date || "").replace(/-/g, "").slice(2), (state.start || "").replace(":", "")].concat(parts).join(".");
+    return ["3", b64e(state.area || ""), b36(cx), b36(cy), b36(state.people), (state.date || "").replace(/-/g, "").slice(2), (state.start || "").replace(":", "")].concat(parts).join(".");
   }
   function unpackShort(str) {
     var a = str.split(".");
+    if (a[0] === "3") return unpackV3(a);
     if (a[0] !== "2") throw new Error("ver");
     var cx = u36(a[2]), cy = u36(a[3]);
     state.area = b64d(a[1]); state.people = u36(a[4]) || 4;
@@ -240,16 +243,62 @@
     }).filter(Boolean);
     state.mood = null; state.planned = state.stops.length > 0;
   }
+  function unpackV3(a) {
+    var cx = u36(a[2]), cy = u36(a[3]);
+    state.area = b64d(a[1]); state.people = u36(a[4]) || 4;
+    state.date = a[5] && a[5].length === 6 ? "20" + a[5].slice(0, 2) + "-" + a[5].slice(2, 4) + "-" + a[5].slice(4) : today();
+    state.start = a[6] && a[6].length === 4 ? a[6].slice(0, 2) + ":" + a[6].slice(2) : "18:30";
+    state.center = { x: cx / 1e5, y: cy / 1e5, name: state.area };
+    var multi = false;
+    state.stops = a.slice(7).map(function (seg) {
+      var f = seg.split("-"), type = TK[u36(f[0])];
+      if (!T[type]) return null;
+      var st = newStop(type); st.dur = u36(f[1]) * 10 || st.dur; st.budget = f[2] === "" ? null : u36(f[2]) * 100;
+      st.cands = (f[3] || "").split("~").filter(Boolean).map(function (q) {
+        var g = q.split("!"), id = String(u36(g[0]));
+        return { id: id, name: T[type].label + " 가게", cat: "", addr: "", phone: "", url: "https://place.map.kakao.com/" + id,
+          x: (cx + u36(g[1])) / 1e5, y: (cy + u36(g[2])) / 1e5, need: true };
+      });
+      if (st.cands.length > 1) multi = true;
+      return st;
+    }).filter(Boolean);
+    if (multi) { state.mode = "j"; state.ask = true; }
+    state.mood = null; state.planned = state.stops.length > 0;
+  }
   // 짧은 링크로 연 코스의 가게 이름·주소·전화를 카카오에서 다시 채움
   function hydrate() {
-    var jobs = state.stops.map(function (s) {
-      var c = s.cands[0]; if (!c || !c.need) return Promise.resolve();
-      var find = function (r) { return kSearch(T[s.type].kw, { x: c.x, y: c.y, radius: r }).then(function (d) { return d.filter(function (x) { return String(x.id) === c.id; })[0]; }); };
-      return find(50).then(function (hit) { return hit || find(300); }).then(function (hit) {
-        if (hit) { var p = fromKakao(hit); p.id = String(p.id); s.cands[0] = p; } else c.need = false;
+    var jobs = [];
+    state.stops.forEach(function (s) {
+      s.cands.forEach(function (c, k) {
+        if (!c.need) return;
+        var find = function (r) { return kSearch(T[s.type].kw, { x: c.x, y: c.y, radius: r }).then(function (d) { return d.filter(function (x) { return String(x.id) === c.id; })[0]; }); };
+        jobs.push(find(50).then(function (hit) { return hit || find(300); }).then(function (hit) {
+          if (hit) { var p = fromKakao(hit); p.id = String(p.id); s.cands[k] = p; } else c.need = false;
+        }));
       });
     });
     return Promise.all(jobs).then(render);
+  }
+  // 후보 보내고 물어보기: 차수마다 후보를 번호로 적은 글
+  var NUM = ["①", "②", "③", "④"];
+  function candText() {
+    var lines = [];
+    lines.push("🍽️ " + [dateLabel(state.date), state.area, state.people + "명"].filter(Boolean).join(" ") + " 모임, 어디 갈까요?");
+    state.stops.forEach(function (s, i) {
+      var p = pickOf(s), list = [p].concat(s.cands.filter(function (c) { return c !== p; })).filter(Boolean).slice(0, 4);
+      if (!list.length) return;
+      lines.push("");
+      lines.push("[" + (i + 1) + "차 " + T[s.type].label + "] 1인 약 " + manwon(priceOf(s)));
+      list.forEach(function (c, k) {
+        var prev = i === 0 ? state.center : pickOf(state.stops[i - 1]);
+        lines.push(NUM[k] + " " + c.name + (prev ? " · " + (i === 0 ? "모이는 곳에서 " : "") + moveLabel(dist(prev, c)).replace(" · ", " ") : ""));
+      });
+    });
+    lines.push("");
+    lines.push("👉 번호로 골라 주세요! 예) 1차 ②, 2차 ①");
+    var c = packShort(true);
+    lines.push("🔗 후보 같이 보기: " + location.href.split("#")[0].split("?")[0] + (c ? "#c=" + c : "#p=" + b64e(JSON.stringify(packPlan()))));
+    return lines.join("\n");
   }
   function shareUrl() {
     var base = location.href.split("#")[0].split("?")[0], c = packShort();
@@ -356,6 +405,7 @@
       '<div class="sum-n"><div><small>1인</small><b>' + manwon(pp) + '</b></div><div><small>총</small><b>' + manwon(pp * state.people) + "</b></div>" +
       '<div><small>끝나는 시각</small><b>' + (sch.length ? hm(sch[sch.length - 1].end) : "-") + "</b></div></div>" +
       '<p class="hint">금액은 그 종류 가게의 보통 수준으로 잡은 대략값이에요.</p></div>';
+    if (state.ask) h += '<div class="ask in-r"><b>친구가 보낸 후보예요</b><span>차수마다 마음에 드는 곳을 눌러 보고, 단톡방에 번호로 답해 주세요. 예) 1차 ②, 2차 ①</span></div>';
     if (!anyDemo) h += '<div id="map" class="map" role="img" aria-label="코스 지도"></div>';
 
     h += '<ol class="tl">';
@@ -381,7 +431,10 @@
       h += "</div></li>";
     });
     h += "</ol>";
-    h += '<div class="share"><button type="button" class="btn" data-act="copytext">단톡방에 보낼 글 복사</button>' +
+    var hasMany = state.stops.some(function (s) { return s.cands.length > 1; });
+    if (hasMany) h += '<div class="ask"><b>정하기 전에 친구들한테 물어볼까요?</b><span>차수마다 후보를 번호로 정리해서 복사해 드려요. 단톡방에 붙여 넣고 "뭐 먹을래?" 물어보세요.</span>' +
+      '<button type="button" class="btn" data-act="copycands">후보 보내고 물어보기</button></div>';
+    h += '<div class="share"><button type="button" class="btn' + (hasMany ? " ghost" : "") + '" data-act="copytext">정한 코스 단톡방에 보내기</button>' +
       '<button type="button" class="btn ghost" data-act="copylink">링크만 복사</button>' +
       '<button type="button" class="btn ghost" data-act="save">이 코스 저장</button></div>';
     h += '<p class="hint small">영업시간·휴무일은 가게마다 달라요. 출발 전에 카카오맵에서 한 번 확인하세요.</p>';
@@ -470,6 +523,7 @@
         break;
       case "refind": planFrom(+val); break;
       case "copytext": copy(chatText()).then(function () { toast("복사했어요. 단톡방에 붙여 넣으세요"); }); break;
+      case "copycands": copy(candText()).then(function () { toast("후보 목록을 복사했어요. 단톡방에 붙여 넣으세요"); }); break;
       case "copylink": copy(shareUrl()).then(function () { toast("링크를 복사했어요"); }); break;
       case "save":
         var list = savedList();
@@ -512,7 +566,8 @@
   var qm = location.search.match(/[?&]mode=(j|normal)/); if (qm) state.mode = qm[1];
   var m = location.hash.match(/#p=([\w-]+)/);
   if (m) { try { unpackPlan(JSON.parse(b64d(m[1]))); } catch (e) { toast("링크가 깨져서 코스를 못 불러왔어요"); } }
-  var mc = location.hash.match(/#c=([\w.\-]+)/);
+  var mc = location.hash.match(/#c=([\w.\-!~%]+)/);
+  if (mc) mc[1] = decodeURIComponent(mc[1]);
   if (mc) { try { unpackShort(mc[1]); m = mc; } catch (e) { toast("링크가 깨져서 코스를 못 불러왔어요"); } }
   render();
   // ---------- 가게 바로 찾기 (코스 없이 한 곳만) ----------
