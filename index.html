@@ -220,6 +220,10 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 .cand-b{min-width:0;flex:1}
 .cand .pname{font-size:16px}
 .dd{font-size:13px;color:var(--ok);margin-top:5px}
+.hot{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:6px;font-size:13px;font-weight:700;color:#2a0f07;background:var(--grad);border-radius:999px;padding:3px 12px}
+.hot span{font-weight:500;color:#4a1a0a}
+.hot.pop{background:transparent;border:1px solid var(--amber);color:var(--cream)}
+.hot.pop span{color:var(--mute)}
 .ask{margin-top:22px;border:1px solid var(--amber);border-radius:18px;padding:18px;background:linear-gradient(160deg,rgba(242,165,65,.14),rgba(228,87,46,.05));display:flex;flex-direction:column;gap:6px}
 .ask b{font-family:var(--serif);font-size:18px;color:var(--cream)}
 .ask span{color:var(--mute);font-size:14px}
@@ -323,7 +327,7 @@ footer{text-align:center;color:var(--mute);font-size:13px;margin-top:64px;paddin
       <article class="scene" data-rv>
         <span class="num" aria-hidden="true">2</span>
         <h3><small>2차 · 한잔</small>몇 걸음 옮겨 한잔 더</h3>
-        <p>1차 가게에서 걸어갈 수 있는 포차, 이자카야, 와인바를 가까운 순서로 골라 드려요.</p>
+        <p>1차 가게에서 걸어갈 수 있는 포차, 이자카야, 와인바를 카카오 추천 순서로 골라 드려요.</p>
         <div class="tags"><span>포차</span><span>이자카야</span><span>호프</span><span>와인바</span><span>막걸리·전</span></div>
       </article>
       <article class="scene" data-rv>
@@ -375,7 +379,7 @@ footer{text-align:center;color:var(--mute);font-size:13px;margin-top:64px;paddin
     <div class="find" data-rv>
       <p class="eyebrow">코스 말고 한 곳만</p>
       <h2 class="h2" style="font-size:clamp(26px,4.4vw,40px)">가게만 바로 찾기</h2>
-      <p class="sub" style="margin-top:10px">동네와 먹고 싶은 것을 적으면 가까운 순서로 보여 드려요.</p>
+      <p class="sub" style="margin-top:10px">동네와 먹고 싶은 것을 적으면 근처 2km 안에서 카카오 지도 추천 순서(인기·정보가 많은 곳이 위)로 보여 드려요.</p>
       <form class="find-f" id="findf">
         <label class="fld"><span>어디서</span><input class="inp" id="fArea" placeholder="예: 천안 두정동" autocomplete="off"></label>
         <label class="fld"><span>무엇을</span><input class="inp" id="fWhat" placeholder="예: 삼겹살, 횟집, 노래방" autocomplete="off"></label>
@@ -480,6 +484,7 @@ footer{text-align:center;color:var(--mute);font-size:13px;margin-top:64px;paddin
 </script>
 <script src="config.js"></script>
 <script src="types.js"></script>
+<script src="popular.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

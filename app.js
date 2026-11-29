@@ -120,6 +120,11 @@
     return out;
   }
 
+  // ---------- 예약 어려운 집 목록 ----------
+  var HOT = window.CCC_HOT || [], HOT_BY_ID = {};
+  HOT.forEach(function (h) { HOT_BY_ID[String(h.id)] = h; });
+  function markHot(p) { var h = HOT_BY_ID[String(p.id)]; if (h) { p.hot = h.why; p.hotLv = h.lv; } return p; }
+
   // ---------- 검색 ----------
   function findCenter() {
     var q = (state.area || "").trim();
@@ -145,8 +150,17 @@
     }
     return get.then(function (list) {
       list = list.filter(function (p) { return exclude.indexOf(p.id) < 0; }).slice(0, 10);
-      list.forEach(function (p) { p.d = dist(from, p); });
-      list.sort(function (a, b) { return a.d - b.d; });
+      // 순서 = 카카오 추천(정확도) 순서 그대로. 인기·정보가 많은 곳이 위로 오는 편 (거리는 따로 표시)
+      list.forEach(function (p) { p.d = dist(from, p); markHot(p); });
+      // '예약 어려운 집' 목록(popular.js)에서 같은 종류·1.2km 안의 가게를 맨 위로
+      if (REAL) HOT.forEach(function (h) {
+        if (h.type !== type || exclude.indexOf(String(h.id)) >= 0) return;
+        if (list.some(function (p) { return String(p.id) === String(h.id); })) return;
+        var dd = dist(from, h); if (dd > 1200) return;
+        list.push({ id: String(h.id), name: h.name, cat: "", addr: h.addr || "", phone: h.phone || "", url: "https://place.map.kakao.com/" + h.id, x: h.x, y: h.y, d: dd, hot: h.why, hotLv: h.lv });
+      });
+      var hot = list.filter(function (p) { return p.hot; }).sort(function (a, b) { return ((a.hotLv === "pop") - (b.hotLv === "pop")) || a.d - b.d; });
+      list = hot.concat(list.filter(function (p) { return !p.hot; }));
       return list.slice(0, 6);
     });
   }
@@ -273,7 +287,7 @@
         if (!c.need) return;
         var find = function (r) { return kSearch(T[s.type].kw, { x: c.x, y: c.y, radius: r }).then(function (d) { return d.filter(function (x) { return String(x.id) === c.id; })[0]; }); };
         jobs.push(find(50).then(function (hit) { return hit || find(300); }).then(function (hit) {
-          if (hit) { var p = fromKakao(hit); p.id = String(p.id); s.cands[k] = p; } else c.need = false;
+          if (hit) { var p = fromKakao(hit); p.id = String(p.id); s.cands[k] = markHot(p); } else c.need = false;
         }));
       });
     });
@@ -391,8 +405,16 @@
   function placeCard(p, extra) {
     var links = "";
     if (p.phone) links += '<a href="tel:' + esc(p.phone) + '">' + esc(p.phone) + "</a>";
-    if (p.url) links += '<a href="' + esc(p.url) + '" target="_blank" rel="noopener">카카오맵에서 보기 ↗</a>';
-    return '<div class="pname">' + esc(p.name) + (p.cat && p.name.indexOf(p.cat) < 0 ? ' <span class="cat">' + esc(p.cat) + "</span>" : "") + "</div>" +
+    if (p.url) links += '<a href="' + esc(p.url) + '" target="_blank" rel="noopener">카카오맵 ↗</a>';
+    if (!p.demo && p.addr) {
+      var area2 = (p.addr.split(" ")[1] || "").replace(/(시|군|구)$/, "");
+      // 지점 이름(…점)이 있으면 가게 이름만, 없으면 도시 이름을 앞에 붙여 검색
+      var kw = encodeURIComponent((/점$/.test(p.name) || !area2 ? "" : area2 + " ") + p.name);
+      links += '<a href="https://app.catchtable.co.kr/ct/map/search-map?showTabs=true&serviceType=INTEGRATION&keyword=' + kw + "&keywordSearch=" + kw + '&isInitSearch=1" target="_blank" rel="noopener">캐치테이블 ↗</a>';
+      links += '<a href="https://www.diningcode.com/list.dc?query=' + kw + '" target="_blank" rel="noopener">다이닝코드 ↗</a>';
+    }
+    var hot = p.hot ? '<div class="hot' + (p.hotLv === "pop" ? " pop" : "") + '">' + (p.hotLv === "pop" ? "⭐ 동네 인기" : "🔥 예약 어려운 집") + "<span>" + esc(p.hot) + "</span></div>" : "";
+    return hot + '<div class="pname">' + esc(p.name) + (p.cat && p.name.indexOf(p.cat) < 0 ? ' <span class="cat">' + esc(p.cat) + "</span>" : "") + "</div>" +
       (p.addr ? '<div class="addr">' + esc(p.addr) + "</div>" : "") + (links ? '<div class="links">' + links + "</div>" : "") + (extra || "");
   }
 
@@ -404,7 +426,7 @@
       '<div class="sum"><div class="sum-t">' + esc([dateLabel(state.date), state.area, state.people + "명"].filter(Boolean).join(" · ")) + "</div>" +
       '<div class="sum-n"><div><small>1인</small><b>' + manwon(pp) + '</b></div><div><small>총</small><b>' + manwon(pp * state.people) + "</b></div>" +
       '<div><small>끝나는 시각</small><b>' + (sch.length ? hm(sch[sch.length - 1].end) : "-") + "</b></div></div>" +
-      '<p class="hint">금액은 그 종류 가게의 보통 수준으로 잡은 대략값이에요.</p></div>';
+      '<p class="hint">금액은 그 종류 가게의 보통 수준으로 잡은 대략값이에요. 가게는 근처에서 카카오 지도 추천 순서(인기·정보가 많은 곳이 위)로 골랐어요.</p></div>';
     if (state.ask) h += '<div class="ask in-r"><b>친구가 보낸 후보예요</b><span>차수마다 마음에 드는 곳을 눌러 보고, 단톡방에 번호로 답해 주세요. 예) 1차 ②, 2차 ①</span></div>';
     if (!anyDemo) h += '<div id="map" class="map" role="img" aria-label="코스 지도"></div>';
 
@@ -590,7 +612,17 @@
         var opt = c ? { x: c.x, y: c.y, radius: 2000, sort: kakao.maps.services.SortBy.ACCURACY } : {};
         return kSearch(what, opt).then(function (d) {
           var list = d.map(fromKakao).slice(0, 10);
-          if (c) { list.forEach(function (p) { p.d = dist(c, p); }); list.sort(function (a, b) { return a.d - b.d; }); }
+          list.forEach(markHot);
+          // 목록(예약 어려운 집)에서 검색어와 맞는 종류·이름이고 2km 안이면 끼워 넣음
+          var SYN = { "초밥": "japanese", "스시": "japanese", "오마카세": "japanese", "일식": "japanese", "회": "hoe", "횟집": "hoe", "고기": "samgyup", "고깃집": "samgyup", "돼지": "samgyup", "파스타": "western", "피자": "western", "양식": "western", "냉면": "hansik" };
+          if (c) HOT.forEach(function (h) {
+            var t = T[h.type], hit = h.name.indexOf(what) >= 0 || SYN[what] === h.type || (t && (t.kw.indexOf(what) >= 0 || t.label.indexOf(what) >= 0 || what.indexOf(t.kw) >= 0));
+            if (!hit || list.some(function (p) { return String(p.id) === String(h.id); })) return;
+            if (dist(c, h) > 2000) return;
+            list.push({ id: String(h.id), name: h.name, cat: "", addr: h.addr || "", phone: h.phone || "", url: "https://place.map.kakao.com/" + h.id, x: h.x, y: h.y, hot: h.why, hotLv: h.lv });
+          });
+          if (c) list.forEach(function (p) { p.d = dist(c, p); });
+          list = list.filter(function (p) { return p.hot; }).concat(list.filter(function (p) { return !p.hot; }));
           return { center: area, list: list };
         });
       });
