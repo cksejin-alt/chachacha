@@ -479,8 +479,8 @@
     var y = window.scrollY;
     app.innerHTML =
       '<div class="modes" role="tablist">' +
-      '<button type="button" role="tab" aria-selected="' + !J + '" class="' + (!J ? "on" : "") + '" data-act="mode" data-val="normal"><b>일반</b><small>3번 누르면 끝</small></button>' +
-      '<button type="button" role="tab" aria-selected="' + J + '" class="' + (J ? "on" : "") + '" data-act="mode" data-val="j"><b>파워J</b><small>분 단위로 내가 정함</small></button></div>' +
+      '<button type="button" role="tab" aria-selected="' + J + '" class="' + (J ? "on" : "") + '" data-act="mode" data-val="j"><b>파워J</b><small>분 단위로 내가 정함</small></button>' +
+      '<button type="button" role="tab" aria-selected="' + !J + '" class="' + (!J ? "on" : "") + '" data-act="mode" data-val="normal"><b>일반</b><small>3번 누르면 끝</small></button></div>' +
       (REAL ? "" : '<div class="demo top">지금은 연습 화면이라 가게를 예시로 보여 드려요.</div>') +
       '<div class="setup">' + (J ? jSetup() : normalSetup()) + "</div>" + result() + (J ? savedBlock() : "");
     var ft = document.querySelector("footer");
