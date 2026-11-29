@@ -206,7 +206,55 @@
     });
     state.mood = null; state.planned = state.stops.length > 0;
   }
-  function shareUrl() { return location.href.split("#")[0] + "#p=" + b64e(JSON.stringify(packPlan())); }
+  // 짧은 공유 링크: 가게 번호·좌표만 담고, 이름·주소는 열 때 카카오에서 다시 불러옴
+  var TK = Object.keys(T);
+  function b36(n) { n = Math.round(n); return (n < 0 ? "_" : "") + Math.abs(n).toString(36); }
+  function u36(s) { return s.charAt(0) === "_" ? -parseInt(s.slice(1), 36) : parseInt(s, 36); }
+  function packShort() {
+    if (!state.center) return null;
+    var cx = Math.round(state.center.x * 1e5), cy = Math.round(state.center.y * 1e5), parts = [];
+    for (var i = 0; i < state.stops.length; i++) {
+      var s = state.stops[i], p = pickOf(s);
+      if (!p || p.demo || !/^\d+$/.test(String(p.id))) return null;
+      parts.push([b36(TK.indexOf(s.type)), b36(s.dur / 10), s.budget == null || s.budget === "" ? "" : b36(s.budget / 100),
+        b36(+p.id), b36(Math.round(p.x * 1e5) - cx), b36(Math.round(p.y * 1e5) - cy)].join("-"));
+    }
+    return ["2", b64e(state.area || ""), b36(cx), b36(cy), b36(state.people), (state.date || "").replace(/-/g, "").slice(2), (state.start || "").replace(":", "")].concat(parts).join(".");
+  }
+  function unpackShort(str) {
+    var a = str.split(".");
+    if (a[0] !== "2") throw new Error("ver");
+    var cx = u36(a[2]), cy = u36(a[3]);
+    state.area = b64d(a[1]); state.people = u36(a[4]) || 4;
+    state.date = a[5] && a[5].length === 6 ? "20" + a[5].slice(0, 2) + "-" + a[5].slice(2, 4) + "-" + a[5].slice(4) : today();
+    state.start = a[6] && a[6].length === 4 ? a[6].slice(0, 2) + ":" + a[6].slice(2) : "18:30";
+    state.center = { x: cx / 1e5, y: cy / 1e5, name: state.area };
+    state.stops = a.slice(7).map(function (seg) {
+      var f = seg.split("-"), type = TK[u36(f[0])];
+      if (!T[type]) return null;
+      var st = newStop(type); st.dur = u36(f[1]) * 10 || st.dur; st.budget = f[2] === "" ? null : u36(f[2]) * 100;
+      var id = String(u36(f[3]));
+      st.cands = [{ id: id, name: T[type].label + " 가게", cat: "", addr: "", phone: "", url: "https://place.map.kakao.com/" + id,
+        x: (cx + u36(f[4])) / 1e5, y: (cy + u36(f[5])) / 1e5, need: true }];
+      return st;
+    }).filter(Boolean);
+    state.mood = null; state.planned = state.stops.length > 0;
+  }
+  // 짧은 링크로 연 코스의 가게 이름·주소·전화를 카카오에서 다시 채움
+  function hydrate() {
+    var jobs = state.stops.map(function (s) {
+      var c = s.cands[0]; if (!c || !c.need) return Promise.resolve();
+      var find = function (r) { return kSearch(T[s.type].kw, { x: c.x, y: c.y, radius: r }).then(function (d) { return d.filter(function (x) { return String(x.id) === c.id; })[0]; }); };
+      return find(50).then(function (hit) { return hit || find(300); }).then(function (hit) {
+        if (hit) { var p = fromKakao(hit); p.id = String(p.id); s.cands[0] = p; } else c.need = false;
+      });
+    });
+    return Promise.all(jobs).then(render);
+  }
+  function shareUrl() {
+    var base = location.href.split("#")[0].split("?")[0], c = packShort();
+    return base + (c ? "#c=" + c : "#p=" + b64e(JSON.stringify(packPlan())));
+  }
   function chatText() {
     var sch = schedule(), lines = [];
     lines.push("🎉 " + [dateLabel(state.date), state.area, state.people + "명"].filter(Boolean).join(" ") + " 일정");
@@ -464,6 +512,8 @@
   var qm = location.search.match(/[?&]mode=(j|normal)/); if (qm) state.mode = qm[1];
   var m = location.hash.match(/#p=([\w-]+)/);
   if (m) { try { unpackPlan(JSON.parse(b64d(m[1]))); } catch (e) { toast("링크가 깨져서 코스를 못 불러왔어요"); } }
+  var mc = location.hash.match(/#c=([\w.\-]+)/);
+  if (mc) { try { unpackShort(mc[1]); m = mc; } catch (e) { toast("링크가 깨져서 코스를 못 불러왔어요"); } }
   render();
   // ---------- 가게 바로 찾기 (코스 없이 한 곳만) ----------
   var kakaoReady = null;
@@ -499,6 +549,7 @@
     REAL = ok;
     if (KEY && !ok) toast("카카오 지도 연결이 안 돼서 연습 모드로 보여 드려요");
     render();
+    if (ok && mc) hydrate().then(function () { var r = document.getElementById("result"); if (r) r.scrollIntoView({ block: "start" }); });
     if (m) { var r = document.getElementById("result"); if (r) r.scrollIntoView({ block: "start" }); }
   });
 })();
