@@ -502,7 +502,11 @@
       new kakao.maps.CustomOverlay({ map: map, position: ll, yAnchor: 1.1, content: '<div class="pin">' + (i + 1) + "차 " + T[s.type].label + "</div>" });
     });
     if (path.length > 1) new kakao.maps.Polyline({ map: map, path: path, strokeWeight: 4, strokeColor: "#ff5a36", strokeOpacity: 0.9, strokeStyle: "shortdash" });
-    if (path.length > 1) map.setBounds(bounds, 40, 40, 40, 40);
+    if (state.center && state.center.name === "내 위치") {
+      var mll = new kakao.maps.LatLng(state.center.y, state.center.x); bounds.extend(mll);
+      new kakao.maps.CustomOverlay({ map: map, position: mll, xAnchor: 0.5, yAnchor: 0.5, zIndex: 9, content: '<div class="me-dot" title="내 위치"></div>' });
+      map.setBounds(bounds, 40, 40, 40, 40);
+    } else if (path.length > 1) map.setBounds(bounds, 40, 40, 40, 40);
   }
 
   // ---------- 동작 ----------
@@ -523,7 +527,7 @@
         toast("내 위치를 찾는 중…");
         navigator.geolocation.getCurrentPosition(function (pos) {
           state.area = "내 위치"; state.center = { x: pos.coords.longitude, y: pos.coords.latitude, name: "내 위치" }; render(); toast("내 위치로 정했어요");
-        }, function () { toast("위치 권한이 없어서 못 찾았어요. 동네 이름을 적어 주세요"); }, { timeout: 8000 });
+        }, function () { toast("위치 권한이 없어서 못 찾았어요. 동네 이름을 적어 주세요"); }, { timeout: 10000, enableHighAccuracy: true, maximumAge: 30000 });
         break;
       case "ppl": state.people = Math.max(2, Math.min(50, state.people + (+val))); render(); break;
       case "mood": state.mood = val; state.stops = stopsFromMood(val); state.planned = false; render(); break;
@@ -594,8 +598,9 @@
   render();
   // ---------- 가게 바로 찾기 (코스 없이 한 곳만) ----------
   var kakaoReady = null;
-  window.CCC_FIND = function (area, what) {
+  window.CCC_FIND = function (area, what, here) {
     area = (area || "").trim(); what = (what || "").trim();
+    if (!what && here) what = "맛집";
     if (!what) return Promise.reject(new Error("무엇을 찾을지 적어 주세요 (예: 삼겹살)"));
     return (kakaoReady || Promise.resolve(REAL)).then(function () {
       if (!REAL) {
@@ -604,13 +609,16 @@
           return { name: "(예시) " + what + " " + "가나다라마바"[i] + "점", cat: "", addr: (area || "예시 동네") + " 예시로 " + (12 + i * 7), phone: "", url: "", d: 120 + i * 140, demo: true };
         }) };
       }
-      var getC = area ? kSearch(area).then(function (d) {
+      var getC = here ? Promise.resolve({ x: here.x, y: here.y }) : area ? kSearch(area).then(function (d) {
         if (!d.length) throw new Error("'" + area + "'을(를) 지도에서 못 찾았어요");
         return { x: +d[0].x, y: +d[0].y };
       }) : Promise.resolve(null);
       return getC.then(function (c) {
-        var opt = c ? { x: c.x, y: c.y, radius: 2000, sort: kakao.maps.services.SortBy.ACCURACY } : {};
-        return kSearch(what, opt).then(function (d) {
+        var opt = c ? { x: c.x, y: c.y, radius: here ? 1500 : 2000, sort: here ? kakao.maps.services.SortBy.DISTANCE : kakao.maps.services.SortBy.ACCURACY } : {};
+        var go = kSearch(what, opt);
+        // 내 위치: 1.5km 안에 3곳도 안 나오면 3km까지 넓힘
+        if (here) go = go.then(function (d) { return d.length >= 3 ? d : kSearch(what, { x: c.x, y: c.y, radius: 3000, sort: kakao.maps.services.SortBy.DISTANCE }); });
+        return go.then(function (d) {
           var list = d.map(fromKakao).slice(0, 10);
           list.forEach(markHot);
           // 목록(예약 어려운 집)에서 검색어와 맞는 종류·이름이고 2km 안이면 끼워 넣음
@@ -618,18 +626,41 @@
           if (c) HOT.forEach(function (h) {
             var t = T[h.type], hit = h.name.indexOf(what) >= 0 || SYN[what] === h.type || (t && (t.kw.indexOf(what) >= 0 || t.label.indexOf(what) >= 0 || what.indexOf(t.kw) >= 0));
             if (!hit || list.some(function (p) { return String(p.id) === String(h.id); })) return;
-            if (dist(c, h) > 2000) return;
+            if (dist(c, h) > (here ? 1000 : 2000)) return;
             list.push({ id: String(h.id), name: h.name, cat: "", addr: h.addr || "", phone: h.phone || "", url: "https://place.map.kakao.com/" + h.id, x: h.x, y: h.y, hot: h.why, hotLv: h.lv });
           });
           if (c) list.forEach(function (p) { p.d = dist(c, p); });
-          list = list.filter(function (p) { return p.hot; }).concat(list.filter(function (p) { return !p.hot; }));
-          return { center: area, list: list };
+          if (here) list.sort(function (a, b) { return a.d - b.d; });
+          else list = list.filter(function (p) { return p.hot; }).concat(list.filter(function (p) { return !p.hot; }));
+          return { center: area, list: list, here: !!here };
         });
       });
     });
   };
-  window.CCC_PLACE_HTML = function (p) {
-    return placeCard(p, p.d != null ? '<div class="dd">' + "적은 동네에서 " + moveLabel(p.d) + "</div>" : "");
+  window.CCC_PLACE_HTML = function (p, here, num) {
+    return placeCard(p, p.d != null ? '<div class="dd">' + (num ? '<b class="no">' + num + "</b>" : "") + (here ? "내 위치에서 " : "적은 동네에서 ") + moveLabel(p.d) + "</div>" : "");
+  };
+  window.CCC_DIST = dist;
+  // 내 위치 지도: 파란 점(나) + 번호 핀(가게). move(x, y)로 파란 점을 옮김
+  window.CCC_NEAR_MAP = function (el, here, list) {
+    if (!REAL || !el) return null;
+    var LL = function (y, x) { return new kakao.maps.LatLng(y, x); };
+    var map = new kakao.maps.Map(el, { center: LL(here.y, here.x), level: 4 });
+    var bounds = new kakao.maps.LatLngBounds(); bounds.extend(LL(here.y, here.x));
+    list.slice(0, 6).forEach(function (p, i) {
+      if (p.x == null) return;
+      var ll = LL(p.y, p.x); if (i < 4) bounds.extend(ll);
+      new kakao.maps.CustomOverlay({ map: map, position: ll, yAnchor: 1.1, content: '<a class="pin pn" href="#near' + i + '" title="' + esc(p.name) + '">' + (i + 1) + "</a>" });
+    });
+    var me = new kakao.maps.CustomOverlay({ map: map, position: LL(here.y, here.x), xAnchor: 0.5, yAnchor: 0.5, zIndex: 9, content: '<div class="me-dot" title="내 위치"></div>' });
+    // 지도 칸 크기가 바뀌면(화면 회전·첫 표시) 다시 맞춤
+    var fit = function () { map.relayout(); if (list.length) map.setBounds(bounds, 30, 30, 30, 30); else map.setCenter(LL(here.y, here.x)); };
+    fit(); setTimeout(fit, 300);
+    if (window.ResizeObserver) { var lastW = el.offsetWidth; new ResizeObserver(function () { if (el.offsetWidth !== lastW) { lastW = el.offsetWidth; fit(); } }).observe(el); }
+    return {
+      move: function (x, y) { me.setPosition(LL(y, x)); },
+      center: function (x, y) { map.panTo(LL(y, x)); }
+    };
   };
 
   kakaoReady = loadKakao().then(function (ok) {

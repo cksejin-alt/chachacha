@@ -128,7 +128,16 @@ section.band{padding:96px 0}
 
 /* 가게 바로 찾기 */
 .find{border:1px solid var(--line2);border-radius:24px;padding:26px;background:linear-gradient(160deg,#2a140d,#1a0d09);box-shadow:0 30px 80px rgba(0,0,0,.4)}
-.find-f{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;margin-top:20px}
+.find-f{display:grid;grid-template-columns:1fr 1fr auto auto;gap:10px;margin-top:20px}
+.near{margin-top:16px}
+.near-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px;font-size:14px;color:var(--mute)}
+.near-bar span{flex:1 1 160px}
+.near-map{height:300px;border-radius:var(--r);overflow:hidden;border:1px solid var(--line)}
+.me-dot{width:16px;height:16px;border-radius:50%;background:#2f7bff;border:3px solid #fff;box-shadow:0 0 0 0 rgba(47,123,255,.6);animation:mePulse 1.8s infinite}
+@keyframes mePulse{0%{box-shadow:0 0 0 0 rgba(47,123,255,.55)}100%{box-shadow:0 0 0 18px rgba(47,123,255,0)}}
+a.pin{text-decoration:none;display:inline-block}
+.pin.pn{width:28px;height:28px;padding:0;display:grid;place-items:center;font-size:14px}
+.dd .no{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--grad);color:#2a0f07;font-size:12px;margin-right:6px}
 .find-r{margin-top:18px;display:grid;gap:8px}
 .find-r .card{padding:14px}
 .find-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
@@ -270,6 +279,7 @@ footer{text-align:center;color:var(--mute);font-size:13px;margin-top:64px;paddin
   .row:not(.two) .btn{width:100%}
 }
 @media (prefers-reduced-motion:reduce){
+  .me-dot{animation:none}
   html{scroll-behavior:auto}
   *,*::before,*::after{animation:none!important;transition:none!important}
   [data-rv]{opacity:1;transform:none}
@@ -379,14 +389,23 @@ footer{text-align:center;color:var(--mute);font-size:13px;margin-top:64px;paddin
     <div class="find" data-rv>
       <p class="eyebrow">코스 말고 한 곳만</p>
       <h2 class="h2" style="font-size:clamp(26px,4.4vw,40px)">가게만 바로 찾기</h2>
-      <p class="sub" style="margin-top:10px">동네와 먹고 싶은 것을 적으면 근처 2km 안에서 카카오 지도 추천 순서(인기·정보가 많은 곳이 위)로 보여 드려요.</p>
+      <p class="sub" style="margin-top:10px">동네와 먹고 싶은 것을 적으면 근처 2km 안에서 카카오 지도 추천 순서(인기·정보가 많은 곳이 위)로 보여 드려요. <b style="color:var(--cream)">내 위치에서 찾기</b>를 누르면 지금 있는 곳에서 가까운 순서로, 걸어가면 지도의 파란 점도 따라 움직여요.</p>
       <form class="find-f" id="findf">
         <label class="fld"><span>어디서</span><input class="inp" id="fArea" placeholder="예: 천안 두정동" autocomplete="off"></label>
         <label class="fld"><span>무엇을</span><input class="inp" id="fWhat" placeholder="예: 삼겹살, 횟집, 노래방" autocomplete="off"></label>
         <button class="btn" type="submit" style="align-self:end">
           <svg class="svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>찾기</button>
+        <button class="btn ghost" type="button" id="fHere" style="align-self:end">
+          <svg class="svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg>내 위치에서 찾기</button>
       </form>
       <div class="find-chips" id="fChips"></div>
+      <div class="near" id="fNear" hidden>
+        <div class="near-bar"><span id="fNearMsg">내 위치를 따라가는 중</span>
+          <button type="button" class="chip" id="fAgain" hidden>여기서 다시 찾기</button>
+          <button type="button" class="chip" id="fMe">내 위치로</button>
+          <button type="button" class="chip" id="fStop">따라가기 끄기</button></div>
+        <div class="near-map" id="fMap"></div>
+      </div>
       <div class="find-r" id="fRes" aria-live="polite"></div>
     </div>
   </div>
@@ -466,20 +485,56 @@ footer{text-align:center;color:var(--mute);font-size:13px;margin-top:64px;paddin
   var chipsEl=document.getElementById("fChips"),res=document.getElementById("fRes"),fA=document.getElementById("fArea"),fW=document.getElementById("fWhat");
   ["삼겹살","횟집","곱창","이자카야","포차","노래방","볼링장"].forEach(function(w){
     var b=document.createElement("button");b.type="button";b.className="chip";b.textContent=w;
-    b.addEventListener("click",function(){fW.value=w;run()});chipsEl.appendChild(b);
+    b.addEventListener("click",function(){fW.value=w;if(here&&!near.hidden)run(true);else run(false)});chipsEl.appendChild(b);
   });
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-  function run(){
+  // 내 위치 (실시간 따라가기)
+  var near=document.getElementById("fNear"),nearMsg=document.getElementById("fNearMsg"),again=document.getElementById("fAgain");
+  var here=null,searchedAt=null,watchId=null,nmap=null,stopped=false;
+  function stopWatch(){if(watchId!=null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null}
+  function startWatch(){
+    stopWatch();
+    watchId=navigator.geolocation.watchPosition(function(pos){
+      here={x:pos.coords.longitude,y:pos.coords.latitude,acc:pos.coords.accuracy};
+      if(nmap)nmap.move(here.x,here.y);
+      var moved=searchedAt&&window.CCC_DIST?window.CCC_DIST(searchedAt,here):0;
+      if(moved>300){again.hidden=false;nearMsg.textContent="찾은 곳에서 "+(moved>=1000?(moved/1000).toFixed(1)+"km":Math.round(moved/10)*10+"m")+" 움직였어요";}
+      else nearMsg.textContent="내 위치를 따라가는 중"+(here.acc>150?" (지금은 오차가 커요: 약 "+Math.round(here.acc/10)*10+"m)":"");
+    },function(){},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+  }
+  function locate(){
+    if(!navigator.geolocation){res.innerHTML='<p class="empty">이 기기에서는 내 위치를 쓸 수 없어요. 동네 이름을 적어 주세요.</p>';return}
+    res.innerHTML='<p class="hint">내 위치를 찾는 중… 휴대폰에서 위치 허용을 물으면 "허용"을 눌러 주세요.</p>';
+    navigator.geolocation.getCurrentPosition(function(pos){
+      here={x:pos.coords.longitude,y:pos.coords.latitude,acc:pos.coords.accuracy};
+      stopped=false;run(true);startWatch();
+    },function(err){
+      res.innerHTML='<p class="empty">'+(err&&err.code===1?'위치 사용을 허용하지 않아서 못 찾았어요. 휴대폰 설정에서 이 사이트의 위치를 허용하거나, 동네 이름을 적어 주세요.':'지금 위치를 못 잡았어요. 잠시 뒤 다시 누르거나 동네 이름을 적어 주세요.')+'</p>';
+    },{enableHighAccuracy:true,timeout:12000,maximumAge:30000});
+  }
+  function run(useHere){
     if(!window.CCC_FIND)return;
+    if(!useHere){here=null;stopWatch();near.hidden=true;nmap=null}
     res.innerHTML='<p class="hint">찾는 중…</p>';
-    window.CCC_FIND(fA.value,fW.value).then(function(o){
-      if(!o.list.length){res.innerHTML='<p class="empty">근처에서 못 찾았어요. 다른 말로 적어 보세요.</p>';return;}
+    window.CCC_FIND(useHere?"":fA.value,fW.value,useHere?here:null).then(function(o){
+      if(useHere){fA.value="";fA.placeholder="내 위치 (지금 있는 곳)";}
+      if(!o.list.length){res.innerHTML='<p class="empty">근처에서 못 찾았어요. 다른 말로 적어 보세요.</p>';near.hidden=true;return;}
       var demo=o.list[0].demo;
       res.innerHTML=(demo?'<p class="demo">지금은 연습 화면이라 가게를 예시로 보여 드려요.</p>':'')+
-        o.list.map(function(p){return '<div class="card">'+window.CCC_PLACE_HTML(p)+'</div>'}).join("");
+        (useHere&&!demo?'<p class="hint">내 위치에서 가까운 순서예요'+(fW.value.trim()?'':' (무엇을 비워 두면 "맛집"으로 찾아요)')+'.</p>':'')+
+        o.list.map(function(p,i){return '<div class="card" id="near'+i+'">'+window.CCC_PLACE_HTML(p,useHere,useHere?i+1:0)+'</div>'}).join("");
+      if(useHere&&!demo&&window.CCC_NEAR_MAP){
+        near.hidden=false;again.hidden=true;searchedAt={x:here.x,y:here.y};nearMsg.textContent="내 위치를 따라가는 중";
+        nmap=window.CCC_NEAR_MAP(document.getElementById("fMap"),here,o.list);
+      }
     }).catch(function(e){res.innerHTML='<p class="empty">'+esc(e.message||"찾다가 문제가 생겼어요")+'</p>'});
   }
-  document.getElementById("findf").addEventListener("submit",function(e){e.preventDefault();run()});
+  document.getElementById("findf").addEventListener("submit",function(e){e.preventDefault();run(false)});
+  document.getElementById("fHere").addEventListener("click",locate);
+  again.addEventListener("click",function(){if(here)run(true)});
+  document.getElementById("fMe").addEventListener("click",function(){if(nmap&&here)nmap.center(here.x,here.y)});
+  document.getElementById("fStop").addEventListener("click",function(){stopped=true;stopWatch();nearMsg.textContent="따라가기를 껐어요. 다시 켜려면 '내 위치에서 찾기'를 누르세요.";});
+  document.addEventListener("visibilitychange",function(){if(document.hidden)stopWatch();else if(here&&!stopped&&!near.hidden&&watchId==null&&nmap)startWatch()});
 })();
 </script>
 <script src="config.js"></script>
