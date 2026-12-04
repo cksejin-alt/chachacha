@@ -67,6 +67,21 @@ a{color:inherit}
 .lead{font-family:var(--serif);font-weight:500;font-size:clamp(19px,2.4vw,24px);line-height:1.6;margin:28px auto 0;max-width:560px}
 .lead em{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:700}
 .hero-cta{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:32px}
+/* 내 위치 버튼: 첫 화면 강조(번쩍임) + 어디서나 뜨는 둥근 버튼 */
+.hero-cta .brk{flex-basis:100%;height:0}
+.here-btn{width:min(420px,100%);margin:0 auto 4px;position:relative;overflow:hidden;font-size:18px;padding:17px 28px;
+  background:linear-gradient(120deg,#ffd27a,var(--amber) 45%,var(--ember));animation:hereGlow 1.6s ease-in-out infinite}
+.here-btn .svg{width:22px;height:22px}
+.here-btn .shine{position:absolute;top:0;bottom:0;left:-60%;width:45%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.75),transparent);transform:skewX(-20deg);animation:hereShine 2.4s ease-in-out infinite;pointer-events:none}
+@keyframes hereGlow{0%,100%{box-shadow:0 0 0 0 rgba(255,190,90,.7),0 10px 30px rgba(228,87,46,.35)}50%{box-shadow:0 0 0 12px rgba(255,190,90,0),0 10px 40px rgba(255,170,70,.6)}}
+@keyframes hereShine{0%{left:-60%}55%,100%{left:130%}}
+.here-fab{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:65;display:inline-flex;align-items:center;gap:8px;
+  border:0;border-radius:999px;padding:0 20px 0 16px;height:56px;font:inherit;font-size:16px;font-weight:800;color:#2a0f07;cursor:pointer;
+  background:linear-gradient(120deg,#ffd27a,var(--amber) 45%,var(--ember));animation:hereGlow 1.8s ease-in-out infinite;
+  opacity:0;transform:translateY(20px) scale(.9);pointer-events:none;transition:opacity .3s,transform .3s}
+.here-fab.show{opacity:1;transform:none;pointer-events:auto}
+.here-fab .svg{width:22px;height:22px}
+.here-fab:focus-visible,.here-btn:focus-visible{outline:3px solid var(--cream);outline-offset:3px}
 .scroll-cue{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);font-size:12px;letter-spacing:.2em;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:8px}
 .scroll-cue span{width:1px;height:34px;background:linear-gradient(var(--amber),transparent);animation:cue 2s ease-in-out infinite}
 @keyframes cue{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
@@ -312,6 +327,7 @@ footer{text-align:center;color:var(--mute);font-size:13px;margin-top:64px;paddin
     </h1>
     <p class="lead" id="lead">지글지글 1차부터 마지막 노래 한 곡까지.<br><em>오늘 밤 코스</em>, 세 번 누르면 나와요.</p>
     <div class="hero-cta" id="hcta">
+      <button type="button" class="btn pillb here-btn" data-here><svg class="svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg><span>내 위치에서 바로 찾기</span><i class="shine" aria-hidden="true"></i></button><span class="brk" aria-hidden="true"></span>
       <a class="btn pillb" href="#plan">오늘 코스 짜기
         <svg class="svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
       <a class="btn ghost pillb" href="#find">
@@ -320,6 +336,7 @@ footer{text-align:center;color:var(--mute);font-size:13px;margin-top:64px;paddin
   </div>
   <div class="scroll-cue" aria-hidden="true">아래로<span></span></div>
 </header>
+<button type="button" class="here-fab" id="hereFab" data-here aria-label="내 위치에서 가까운 가게 찾기"><svg class="svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg><span>내 위치</span></button>
 
 <section class="band" id="scenes">
   <div class="in">
@@ -531,6 +548,21 @@ footer{text-align:center;color:var(--mute);font-size:13px;margin-top:64px;paddin
   }
   document.getElementById("findf").addEventListener("submit",function(e){e.preventDefault();run(false)});
   document.getElementById("fHere").addEventListener("click",locate);
+  // 첫 화면 버튼·떠 있는 버튼 → 가게 찾기로 내려가서 바로 내 위치 찾기
+  document.querySelectorAll("[data-here]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var f=document.getElementById("find");
+      f.scrollIntoView({behavior:reduce?"auto":"smooth",block:"start"});
+      locate();
+    });
+  });
+  // 떠 있는 버튼: 첫 화면 버튼이 안 보이고, 가게 찾기 칸도 안 보일 때만 보임
+  var fab=document.getElementById("hereFab"),seeHero=true,seeFind=false;
+  function fabShow(){fab.classList.toggle("show",!seeHero&&!seeFind)}
+  if("IntersectionObserver" in window){
+    new IntersectionObserver(function(es){seeHero=es[0].isIntersecting;fabShow()}).observe(document.querySelector(".here-btn"));
+    new IntersectionObserver(function(es){seeFind=es[0].isIntersecting;fabShow()},{rootMargin:"-30% 0px -30% 0px"}).observe(document.getElementById("findf"));
+  }else fab.classList.add("show");
   again.addEventListener("click",function(){if(here)run(true)});
   document.getElementById("fMe").addEventListener("click",function(){if(nmap&&here)nmap.center(here.x,here.y)});
   document.getElementById("fStop").addEventListener("click",function(){stopped=true;stopWatch();nearMsg.textContent="따라가기를 껐어요. 다시 켜려면 '내 위치에서 찾기'를 누르세요.";});
