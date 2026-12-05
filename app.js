@@ -410,6 +410,7 @@
       var area2 = (p.addr.split(" ")[1] || "").replace(/(시|군|구)$/, "");
       // 지점 이름(…점)이 있으면 가게 이름만, 없으면 도시 이름을 앞에 붙여 검색
       var kw = encodeURIComponent((/점$/.test(p.name) || !area2 ? "" : area2 + " ") + p.name);
+      links += '<a href="https://map.naver.com/p/search/' + kw + '" target="_blank" rel="noopener">네이버지도 ↗</a>';
       links += '<a href="https://app.catchtable.co.kr/ct/map/search-map?showTabs=true&serviceType=INTEGRATION&keyword=' + kw + "&keywordSearch=" + kw + '&isInitSearch=1" target="_blank" rel="noopener">캐치테이블 ↗</a>';
       links += '<a href="https://www.diningcode.com/list.dc?query=' + kw + '" target="_blank" rel="noopener">다이닝코드 ↗</a>';
     }
