@@ -185,6 +185,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .chip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:8px 15px;font-size:15px;cursor:pointer;min-height:44px;color:#eadbcc;transition:border-color .2s,background .2s}
 .chip:hover{border-color:var(--line2)}
+a.chip{display:inline-flex;align-items:center;text-decoration:none}
 .chip.on{border-color:var(--amber);background:rgba(242,165,65,.14);color:var(--cream)}
 .chip[data-x].on{border-color:var(--bad);background:rgba(242,169,156,.1);color:#f6c8be;text-decoration:line-through}
 .stepper{display:flex;justify-content:space-between;width:100%;align-items:center;background:var(--bg2);border:1px solid var(--line);border-radius:999px;overflow:hidden}
@@ -524,6 +525,14 @@ footer{text-align:center;color:var(--mute);font-size:13px;margin-top:64px;paddin
     },{enableHighAccuracy:true,timeout:12000,maximumAge:30000});
   }
   function showOut(){out.scrollIntoView({behavior:reduce?"auto":"smooth",block:"start"})}
+  // 지도 연결이 막혀도 막다른 길이 되지 않게: 다시 시도 + 같은 말을 지도 앱에서 바로 찾기
+  function connHelp(e,q){
+    var k=encodeURIComponent(q);
+    return '<div class="links">'+(e.conn==="addr"?'<a href="'+e.site+'">정식 사이트 열기</a>':'<button type="button" class="chip">다시 시도</button>')+
+      '<a href="https://map.naver.com/p/search/'+k+'" target="_blank" rel="noopener">네이버지도에서 찾기 ↗</a>'+
+      '<a href="https://map.kakao.com/link/search/'+k+'" target="_blank" rel="noopener">카카오맵에서 찾기 ↗</a></div>'+
+      '<p class="hint">확인용: '+esc(location.host||"파일로 열림")+' · '+e.conn+'</p>';
+  }
   function run(useHere){
     if(!window.CCC_FIND)return;
     if(!useHere){here=null;stopWatch();near.hidden=true;nmap=null}
@@ -533,6 +542,7 @@ footer{text-align:center;color:var(--mute);font-size:13px;margin-top:64px;paddin
     res.innerHTML='<p class="hint">찾는 중…</p>';showOut();
     window.CCC_FIND(useHere?"":area,what,useHere?here:null).then(function(o){
       if(my!==runNo)return; // 그사이 다른 것을 찾았으면 버림
+      showOut();
       head.textContent=area+" 근처 "+what+(o.list.length?" "+o.list.length+"곳":"");
       if(!o.list.length){res.innerHTML='<p class="empty">근처에서 못 찾았어요. 다른 말로 적어 보세요.</p>';near.hidden=true;return;}
       var demo=o.list[0].demo;
@@ -544,9 +554,9 @@ footer{text-align:center;color:var(--mute);font-size:13px;margin-top:64px;paddin
         nmap=window.CCC_NEAR_MAP(document.getElementById("fMap"),here,o.list);
       }
     }).catch(function(e){
-      if(my!==runNo)return;near.hidden=true;
-      res.innerHTML='<p class="empty" role="alert">'+esc(e.message||"찾다가 문제가 생겼어요")+'</p>'+(e.conn?'<button type="button" class="chip">다시 시도</button>':'');
-      if(e.conn)res.querySelector("button").addEventListener("click",function(){run(useHere)});
+      if(my!==runNo)return;near.hidden=true;showOut();
+      res.innerHTML='<p class="empty" role="alert">'+esc(e.message||"찾다가 문제가 생겼어요")+'</p>'+(e.conn?connHelp(e,useHere?what:area+" "+what):'');
+      if(e.conn&&e.conn!=="addr")res.querySelector("button").addEventListener("click",function(){run(useHere)});
     });
   }
   document.getElementById("findf").addEventListener("submit",function(e){e.preventDefault();document.activeElement.blur();go()});

@@ -106,11 +106,27 @@
   function store(key, val) { try { if (val === undefined) return localStorage.getItem(key); localStorage.setItem(key, val); } catch (e) { return null; } }
 
   // ---------- 카카오 ----------
+  var SITE = "https://cksejin-alt.github.io/chachacha/";
+  var OK_HOSTS = ["cksejin-alt.github.io", "localhost:8767"]; // 카카오에 등록한 주소. 등록을 바꾸면 여기도 바꿈
+  var connWhy = ""; // 연결 실패 이유: addr 등록 안 된 주소 / slow 응답 느림 / block 막힘·끊김
+  function connMsg() {
+    if (connWhy === "addr") return "지금 연 주소에서는 지도를 쓸 수 없어요. 아래 '정식 사이트 열기'를 눌러 주세요.";
+    if (connWhy === "slow") return "인터넷이 느려서 지도를 못 불러왔어요. 잠시 뒤 다시 시도해 주세요.";
+    return "지도 연결이 막혔어요. 와이파이와 데이터를 바꿔서 다시 시도해 주세요.";
+  }
   function loadKakao() {
     return new Promise(function (res) {
       var done = false;
-      function end(ok) { if (done) return; done = true; clearTimeout(timer); res(ok); }
-      var timer = setTimeout(function () { end(false); }, 7000); // 응답 없이 멈춘 경우
+      function end(ok, why) {
+        if (done) return;
+        done = true; clearTimeout(timer); window.removeEventListener("error", lost, true);
+        if (!ok) connWhy = OK_HOSTS.indexOf(location.host) < 0 ? "addr" : why || "block";
+        res(ok);
+      }
+      // 카카오가 이어서 받는 파일이 끊기면 바로 알아챔 (카카오는 알려 주지 않음)
+      function lost(e) { if (e.target && /kakaocdn\.net\/mapjsapi/.test(e.target.src || "")) end(false); }
+      window.addEventListener("error", lost, true);
+      var timer = setTimeout(function () { end(false, "slow"); }, 15000);
       // 반쯤 불러온 카카오가 남아 있으면 다시 시작하지 않으므로 지우고 새로 받음
       delete window.kakao; delete window.daum;
       var s = document.createElement("script");
@@ -131,8 +147,8 @@
     if (connecting) return connecting;
     function attempt(left) {
       return loadKakao().then(function (ok) {
-        if (ok || left <= 1) return ok;
-        return new Promise(function (r) { setTimeout(r, 1000); }).then(function () { return attempt(left - 1); });
+        if (ok || left <= 1 || connWhy === "addr") return ok;
+        return new Promise(function (r) { setTimeout(r, 1000); }).then(function () { return attempt(connWhy === "slow" ? 1 : left - 1); });
       });
     }
     connecting = attempt(3).then(function (ok) {
@@ -147,7 +163,7 @@
   function needKakao() {
     return connect().then(function (ok) {
       if (ok || !KEY) return;
-      var e = new Error("지도 연결이 안 돼서 가게를 못 찾았어요. 잠시 뒤 다시 시도해 주세요."); e.conn = true; throw e;
+      var e = new Error(connMsg()); e.conn = connWhy; e.site = SITE; throw e;
     });
   }
   function kSearch(q, opt) {
@@ -546,7 +562,7 @@
       '<div class="modes" role="tablist">' +
       '<button type="button" role="tab" aria-selected="' + J + '" class="' + (J ? "on" : "") + '" data-act="mode" data-val="j"><b>파워J</b><small>분 단위로 내가 정함</small></button>' +
       '<button type="button" role="tab" aria-selected="' + !J + '" class="' + (!J ? "on" : "") + '" data-act="mode" data-val="normal"><b>일반</b><small>3번 누르면 끝</small></button></div>' +
-      (!KEY ? '<div class="demo top">지금은 연습 화면이라 가게를 예시로 보여 드려요.</div>' : connFail ? '<div class="demo top" role="alert">지도 연결이 안 됐어요. 인터넷을 확인하고 다시 시도해 주세요. <button type="button" class="chip" data-act="reconn">다시 시도</button></div>' : "") +
+      (!KEY ? '<div class="demo top">지금은 연습 화면이라 가게를 예시로 보여 드려요.</div>' : connFail ? '<div class="demo top" role="alert">' + connMsg().replace("아래 ", "") + ' ' + (connWhy === "addr" ? '<a class="chip" href="' + SITE + '">정식 사이트 열기</a>' : '<button type="button" class="chip" data-act="reconn">다시 시도</button>') + '</div>' : "") +
       '<div class="setup">' + (J ? jSetup() : normalSetup()) + "</div>" + result() + (J ? savedBlock() : "");
     var ft = document.querySelector("footer");
     if (ft) ft.textContent = KEY ? "가게 정보: 카카오 지도 · 금액은 대략값이에요" : "연습 화면 · 가게와 주소는 모두 예시예요";
