@@ -51,41 +51,46 @@ a{color:inherit}
 .nav-l a:hover{color:var(--ink)}
 .nav-l a.cta{color:#2a0f07;background:var(--grad);font-weight:700}
 
-/* ---------- 첫 화면 ---------- */
-.hero{position:relative;min-height:100svh;display:flex;flex-direction:column;justify-content:center;text-align:center;padding:84px 0 48px;overflow:hidden}
+/* ---------- 첫 화면: 제목 + 두 갈래 ---------- */
+.hero{position:relative;text-align:center;padding:76px 0 0;overflow:hidden}
 .hero-bg{position:absolute;inset:0;z-index:-1;overflow:hidden}
-.hero-bg video{position:absolute;left:50%;top:58%;width:max(130%,900px);transform:translate(-50%,-50%);opacity:.5;filter:saturate(1.2) blur(1px)}
-.hero-bg::after{content:"";position:absolute;inset:0;background:radial-gradient(60% 55% at 50% 55%,rgba(18,9,7,.25),rgba(18,9,7,.92) 75%),linear-gradient(180deg,rgba(18,9,7,.6),transparent 30%,transparent 70%,var(--bg))}
-.kicker{font-size:13px;letter-spacing:.32em;color:var(--amber);font-weight:600;margin:0}
-.word{--fs:min(17vw,150px);white-space:nowrap;font-family:var(--serif);font-weight:900;font-size:var(--fs);line-height:1;letter-spacing:-.02em;
-  margin:22px 0 0;display:flex;justify-content:center;align-items:center;gap:.07em}
-.word .w{display:block;background:linear-gradient(180deg,#fff3e2 20%,var(--cream) 60%,var(--amber));-webkit-background-clip:text;background-clip:text;color:transparent;padding:.06em 0}
-.pill{position:relative;display:block;width:1.5em;height:.9em;border-radius:999px;overflow:hidden;background:#3a1a10;flex:none;
-  box-shadow:0 0 0 1px rgba(242,165,65,.45),0 22px 70px rgba(228,87,46,.45)}
-.pill video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 55%;transform:scale(1.25)}
-.pill .hair{position:absolute;inset:0;background:var(--amber);pointer-events:none}
-.lead{font-family:var(--serif);font-weight:500;font-size:clamp(19px,2.4vw,24px);line-height:1.6;margin:28px auto 0;max-width:560px}
-.lead em{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:700}
-.hero-cta{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:32px}
+.hero-bg video{position:absolute;left:50%;top:50%;width:max(100%,700px);transform:translate(-50%,-50%);opacity:.4}
+.hero-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(18,9,7,.55),rgba(18,9,7,.5) 50%,var(--bg))}
+.hero .h2{font-size:clamp(30px,5vw,44px)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;max-width:560px;margin:18px auto 0;padding:5px;border:1px solid var(--line2);border-radius:20px;background:rgba(27,14,10,.95)}
+.tabs button{border:0;background:transparent;border-radius:15px;min-height:60px;padding:8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.tabs b{font-size:18px;font-weight:800}
+.tabs small{font-size:13px;color:var(--mute)}
+.tabs [aria-selected="true"]{background:var(--cream);color:#2a0f07}
+.tabs [aria-selected="true"] small{color:#6b3a1c}
+.tool{max-width:600px;margin:0 auto;padding:18px 20px 40px}
+[hidden]{display:none!important}
+.lab{display:block;font-size:16px;font-weight:700;margin:18px 0 8px}
+.lab small{font-size:13px;font-weight:500;color:var(--mute);margin-left:6px}
+.area-row{display:flex;gap:8px;overflow-x:auto;margin:8px -20px 0;padding:0 20px 4px;scrollbar-width:none}
+.area-row::-webkit-scrollbar{display:none}
+.area-row .chip{flex:none}
+@media (min-width:761px){.area-row{flex-wrap:wrap}}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tiles .chip{border-radius:14px;min-height:56px;padding:6px 2px;font-size:16px;font-weight:700;background:var(--card);border-color:var(--line2)}
+.tiles .chip.on{background:var(--cream);color:#2a0f07;border-color:var(--cream)}
+.own{margin-top:10px}
+#fOut{scroll-margin-top:12px}
+.res-h{font-family:var(--serif);font-weight:700;font-size:20px;margin:28px 0 0}
 /* 내 위치 버튼: 첫 화면 강조(번쩍임) + 어디서나 뜨는 둥근 버튼 */
-.hero-cta .brk{flex-basis:100%;height:0}
-.here-btn{width:min(420px,100%);margin:0 auto 4px;position:relative;overflow:hidden;font-size:18px;padding:17px 28px;
+.here-btn{width:100%;position:relative;overflow:hidden;font-size:18px;padding:17px 28px;
   background:linear-gradient(120deg,#ffd27a,var(--amber) 45%,var(--ember));animation:hereGlow 1.6s ease-in-out infinite}
 .here-btn .svg{width:22px;height:22px}
 .here-btn .shine{position:absolute;top:0;bottom:0;left:-60%;width:45%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.75),transparent);transform:skewX(-20deg);animation:hereShine 2.4s ease-in-out infinite;pointer-events:none}
 @keyframes hereGlow{0%,100%{box-shadow:0 0 0 0 rgba(255,190,90,.7),0 10px 30px rgba(228,87,46,.35)}50%{box-shadow:0 0 0 12px rgba(255,190,90,0),0 10px 40px rgba(255,170,70,.6)}}
 @keyframes hereShine{0%{left:-60%}55%,100%{left:130%}}
-.here-fab{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:65;display:inline-flex;align-items:center;gap:8px;
+.here-fab{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:65;display:inline-flex;align-items:center;gap:8px;
   border:0;border-radius:999px;padding:0 20px 0 16px;height:56px;font:inherit;font-size:16px;font-weight:800;color:#2a0f07;cursor:pointer;
   background:linear-gradient(120deg,#ffd27a,var(--amber) 45%,var(--ember));animation:hereGlow 1.8s ease-in-out infinite;
   opacity:0;transform:translateY(20px) scale(.9);pointer-events:none;transition:opacity .3s,transform .3s}
 .here-fab.show{opacity:1;transform:none;pointer-events:auto}
 .here-fab .svg{width:22px;height:22px}
 .here-fab:focus-visible,.here-btn:focus-visible{outline:3px solid var(--cream);outline-offset:3px}
-.scroll-cue{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);font-size:12px;letter-spacing:.2em;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:8px}
-.scroll-cue span{width:1px;height:34px;background:linear-gradient(var(--amber),transparent);animation:cue 2s ease-in-out infinite}
-@keyframes cue{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
-
 /* ---------- 버튼 ---------- */
 .btn{border:0;border-radius:12px;padding:12px 18px;font-weight:700;cursor:pointer;background:var(--grad);color:#2a0f07;white-space:nowrap;min-height:48px;
   display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;transition:transform .15s,box-shadow .25s,filter .2s}
@@ -141,9 +146,7 @@ section.band{padding:96px 0}
 .way ol li{margin:3px 0}
 .way .btn{margin-top:auto;align-self:flex-start}
 
-/* 가게 바로 찾기 */
-.find{border:1px solid var(--line2);border-radius:24px;padding:26px;background:linear-gradient(160deg,#2a140d,#1a0d09);box-shadow:0 30px 80px rgba(0,0,0,.4)}
-.find-f{display:grid;grid-template-columns:1fr 1fr auto auto;gap:10px;margin-top:20px}
+/* 가게 찾기 결과 */
 .near{margin-top:16px}
 .near-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px;font-size:14px;color:var(--mute)}
 .near-bar span{flex:1 1 160px}
@@ -155,12 +158,10 @@ a.pin{text-decoration:none;display:inline-block}
 .dd .no{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--grad);color:#2a0f07;font-size:12px;margin-right:6px}
 .find-r{margin-top:18px;display:grid;gap:8px}
 .find-r .card{padding:14px}
-.find-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
 
 /* ---------- 코스 짜기(앱) ---------- */
-.plan-h{text-align:center;padding-top:96px}
 .modes{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:rgba(27,14,10,.97);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-  border:1px solid var(--line);border-radius:999px;padding:5px;position:sticky;top:10px;z-index:20;margin-top:30px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
+  border:1px solid var(--line);border-radius:999px;padding:5px;position:sticky;top:10px;z-index:20;margin-top:18px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
 .modes button{border:0;background:transparent;border-radius:999px;padding:9px 8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;min-height:52px;transition:background .25s}
 .modes b{font-size:16px;font-weight:700}
 .modes small{font-size:12.5px;color:var(--mute)}
@@ -201,6 +202,9 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 .mood.on{border-color:var(--amber);background:linear-gradient(160deg,rgba(228,87,46,.22),rgba(242,165,65,.04))}
 .mood.on .me{color:var(--amber)}
 .mood:last-child:nth-child(odd){grid-column:1/-1}
+.own-in{display:grid;gap:8px;margin-top:12px}
+.own-in label{display:flex;align-items:center;gap:10px}
+.own-in span{flex:0 0 34px;font-weight:700;color:var(--cream)}
 .stops{display:flex;flex-direction:column;gap:10px}
 .stop-ed{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px}
 .se-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
@@ -232,9 +236,10 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 .pname{font-family:var(--serif);font-size:18px;font-weight:700;line-height:1.4}
 .cat{font-family:var(--sans);font-size:12px;font-weight:500;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:1px 7px;vertical-align:middle}
 .addr{color:var(--mute);font-size:14px;margin-top:3px}
-.links{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font-size:14px}
-.links a{color:var(--cream);text-decoration:none;border-bottom:1px solid rgba(255,215,163,.35);padding:4px 0}
-.links a:hover{border-bottom-color:var(--cream)}
+.links{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:13.5px}
+.links a{color:var(--cream);text-decoration:none;border:1px solid var(--line2);border-radius:999px;padding:0 10px;min-height:44px;display:inline-flex;align-items:center}
+.links a[href^="tel:"]{background:rgba(242,165,65,.16);border-color:var(--amber);font-weight:700}
+.links a:hover{border-color:var(--cream)}
 .empty{color:#f6c8be;font-size:14px}
 .warn{margin-top:10px;font-size:13px;color:var(--cream);background:rgba(242,165,65,.08);border-radius:8px;padding:7px 10px}
 .cands{display:flex;flex-direction:column;gap:8px}
@@ -275,9 +280,6 @@ footer{text-align:center;color:var(--mute);font-size:13px;margin-top:64px;paddin
 @media (max-width:760px){
   section.band{padding:72px 0}
   .ways{grid-template-columns:1fr}
-  .find-f{grid-template-columns:1fr}
-  .find{padding:22px 18px}
-  .nav-l a:not(.cta){display:none}
   .scenes{padding-left:34px}
   .scenes .track{left:8px}
   .scene::before{left:-32px}
@@ -307,7 +309,7 @@ footer{text-align:center;color:var(--mute);font-size:13px;margin-top:64px;paddin
 <nav class="nav" aria-label="맨 위 메뉴">
   <div class="in">
     <a class="brand" href="#top">차<i>·</i>차<i>·</i>차</a>
-    <div class="nav-l"><a href="#scenes">코스 구경</a><a href="#find">가게 찾기</a><a class="cta" href="#plan">코스 짜기</a></div>
+    <div class="nav-l"><a href="#scenes">차차차 소개</a></div>
   </div>
 </nav>
 
@@ -316,26 +318,44 @@ footer{text-align:center;color:var(--mute);font-size:13px;margin-top:64px;paddin
     <video class="bgv" muted loop playsinline autoplay preload="metadata" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261023_004650_fb352afd-e2a1-4bdf-be85-661bceb72306.mp4"></video>
   </div>
   <div class="in">
-    <p class="kicker" id="kick">모임 · 회식 코스 짜기</p>
-    <h1 class="word" aria-label="차차차">
-      <span class="w" id="wl" aria-hidden="true">차차</span>
-      <span class="pill" id="pill" aria-hidden="true">
-        <video class="bgv" muted loop playsinline autoplay preload="metadata" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261023_004650_fb352afd-e2a1-4bdf-be85-661bceb72306.mp4"></video>
-        <span class="hair" id="hair"></span>
-      </span>
-      <span class="w" id="wr" aria-hidden="true">차</span>
-    </h1>
-    <p class="lead" id="lead">지글지글 1차부터 마지막 노래 한 곡까지.<br><em>오늘 밤 코스</em>, 세 번 누르면 나와요.</p>
-    <div class="hero-cta" id="hcta">
-      <button type="button" class="btn pillb here-btn" data-here><svg class="svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg><span>내 위치에서 바로 찾기</span><i class="shine" aria-hidden="true"></i></button><span class="brk" aria-hidden="true"></span>
-      <a class="btn pillb" href="#plan">오늘 코스 짜기
-        <svg class="svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-      <a class="btn ghost pillb" href="#find">
-        <svg class="svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>가게만 찾기</a>
+    <h1 class="h2">오늘 <em>어디 갈까요?</em></h1>
+    <div class="tabs" role="tablist" aria-label="무엇을 할까요">
+      <button type="button" role="tab" id="tabFind" aria-controls="find" aria-selected="true" data-tab="find"><b>가게 찾기</b><small>가까운 한 곳</small></button>
+      <button type="button" role="tab" id="tabPlan" aria-controls="plan" aria-selected="false" data-tab="plan"><b>코스 짜기</b><small>1차부터 3차까지</small></button>
     </div>
   </div>
-  <div class="scroll-cue" aria-hidden="true">아래로<span></span></div>
 </header>
+
+<section id="find" role="tabpanel" aria-labelledby="tabFind">
+  <div class="tool">
+    <button type="button" class="btn pillb here-btn" data-here><svg class="svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg><span>내 위치에서 바로 찾기</span><i class="shine" aria-hidden="true"></i></button>
+    <form id="findf">
+      <label class="lab" for="fArea">다른 동네에서 찾기</label>
+      <input class="inp" id="fArea" placeholder="동네나 역 이름 (비워 두면 내 위치)" autocomplete="off" enterkeyhint="search">
+      <div class="area-row" id="fAreas"></div>
+      <p class="lab" id="whatLab">무엇을 찾으세요? <small>누르면 바로 찾아요</small></p>
+      <div class="tiles" id="fChips" role="group" aria-labelledby="whatLab"></div>
+      <div class="row own"><input class="inp" id="fWhat" aria-label="직접 적어서 찾기" placeholder="직접 적기: 초밥, 파스타" autocomplete="off" enterkeyhint="search">
+        <button class="btn" type="submit"><svg class="svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>찾기</button></div>
+    </form>
+    <div id="fOut">
+      <p class="res-h" id="fHead" hidden></p>
+      <div class="near" id="fNear" hidden>
+        <div class="near-bar"><span id="fNearMsg">내 위치를 따라가는 중</span>
+          <button type="button" class="chip" id="fAgain" hidden>여기서 다시 찾기</button>
+          <button type="button" class="chip" id="fMe">내 위치로</button>
+          <button type="button" class="chip" id="fStop">따라가기 끄기</button></div>
+        <div class="near-map" id="fMap"></div>
+      </div>
+      <div class="find-r" id="fRes" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+<div class="wrap" id="plan" role="tabpanel" aria-labelledby="tabPlan" hidden>
+  <main id="app" aria-live="polite"></main>
+</div>
+
 <button type="button" class="here-fab" id="hereFab" data-here aria-label="내 위치에서 가까운 가게 찾기"><svg class="svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg><span>내 위치</span></button>
 
 <section class="band" id="scenes">
@@ -401,42 +421,6 @@ footer{text-align:center;color:var(--mute);font-size:13px;margin-top:64px;paddin
   </div>
 </section>
 
-<section class="band" id="find" style="padding-top:24px">
-  <div class="in">
-    <div class="find" data-rv>
-      <p class="eyebrow">코스 말고 한 곳만</p>
-      <h2 class="h2" style="font-size:clamp(26px,4.4vw,40px)">가게만 바로 찾기</h2>
-      <p class="sub" style="margin-top:10px">동네와 먹고 싶은 것을 적으면 근처 2km 안에서 카카오 지도 추천 순서(인기·정보가 많은 곳이 위)로 보여 드려요. <b style="color:var(--cream)">내 위치에서 찾기</b>를 누르면 지금 있는 곳에서 가까운 순서로, 걸어가면 지도의 파란 점도 따라 움직여요.</p>
-      <form class="find-f" id="findf">
-        <label class="fld"><span>어디서</span><input class="inp" id="fArea" placeholder="예: 천안 두정동" autocomplete="off"></label>
-        <label class="fld"><span>무엇을</span><input class="inp" id="fWhat" placeholder="예: 삼겹살, 횟집, 노래방" autocomplete="off"></label>
-        <button class="btn" type="submit" style="align-self:end">
-          <svg class="svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>찾기</button>
-        <button class="btn ghost" type="button" id="fHere" style="align-self:end">
-          <svg class="svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg>내 위치에서 찾기</button>
-      </form>
-      <div class="find-chips" id="fChips"></div>
-      <div class="near" id="fNear" hidden>
-        <div class="near-bar"><span id="fNearMsg">내 위치를 따라가는 중</span>
-          <button type="button" class="chip" id="fAgain" hidden>여기서 다시 찾기</button>
-          <button type="button" class="chip" id="fMe">내 위치로</button>
-          <button type="button" class="chip" id="fStop">따라가기 끄기</button></div>
-        <div class="near-map" id="fMap"></div>
-      </div>
-      <div class="find-r" id="fRes" aria-live="polite"></div>
-    </div>
-  </div>
-</section>
-
-<div class="plan-h" id="plan">
-  <div class="in">
-    <p class="eyebrow" data-rv>지금 바로</p>
-    <h2 class="h2" data-rv style="--d:.08s">오늘 코스 <em>짜 볼까요?</em></h2>
-  </div>
-</div>
-<div class="wrap">
-  <main id="app" aria-live="polite"></main>
-</div>
 <footer>가게 정보: 카카오 지도 · 금액은 대략값이에요</footer>
 <div id="toast" role="status"></div>
 
@@ -444,24 +428,20 @@ footer{text-align:center;color:var(--mute);font-size:13px;margin-top:64px;paddin
 (function(){
   var reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // 첫 화면: 호박빛 실선이 열리며 불꽃 창이 나타남
-  var pill=document.getElementById("pill"),hair=document.getElementById("hair");
-  if(reduce||!pill.animate){hair.style.opacity=0;if(reduce)document.querySelectorAll("video.bgv").forEach(function(v){try{v.pause()}catch(e){}});}
-  else{
-    var D=2100,ease="cubic-bezier(.2,.8,.2,1)";
-    var go=function(){
-      pill.animate([
-        {width:".012em",clipPath:"inset(50% 0 50% 0 round 999px)",offset:0},
-        {width:".012em",clipPath:"inset(0 0 0 0 round 999px)",offset:.14},
-        {width:".16em",offset:.3},{width:".9em",offset:.58},
-        {width:"1.5em",clipPath:"inset(0 0 0 0 round 999px)",offset:1}],{duration:D,easing:"cubic-bezier(.5,0,.3,1)",fill:"both"});
-      hair.animate([{opacity:1},{opacity:1,offset:.14},{opacity:0,offset:.32},{opacity:0}],{duration:D,fill:"both"});
-      [["kick",.35],["lead",.5],["hcta",.6]].forEach(function(a){
-        document.getElementById(a[0]).animate([{opacity:0,transform:"translateY(16px)"},{opacity:0,transform:"translateY(16px)",offset:a[1]},{opacity:1,transform:"none"}],{duration:D+200,easing:ease,fill:"both"});
-      });
-    };
-    (document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(go);
+  if(reduce)document.querySelectorAll("video.bgv").forEach(function(v){try{v.pause()}catch(e){}});
+
+  // 두 갈래: 가게 찾기 / 코스 짜기 (한 번에 하나만 보임)
+  var tabs=document.querySelectorAll("[data-tab]"),tab="find";
+  function setTab(t){
+    tab=t;
+    tabs.forEach(function(b){var on=b.dataset.tab===t;b.setAttribute("aria-selected",on);document.getElementById(b.dataset.tab).hidden=!on});
+    fabShow();
   }
+  function tabFromUrl(){
+    if(/^#([pc]=|plan)/.test(location.hash))setTab("plan");else if(location.hash==="#find")setTab("find");
+  }
+  tabs.forEach(function(b){b.addEventListener("click",function(){setTab(b.dataset.tab)})});
+  addEventListener("hashchange",tabFromUrl);
 
   // 스크롤하면 떠오름
   var rv=document.querySelectorAll("[data-rv]");
@@ -494,20 +474,33 @@ footer{text-align:center;color:var(--mute);font-size:13px;margin-top:64px;paddin
     b.addEventListener("click",function(){
       var m=document.querySelector('#app [data-act="mode"][data-val="'+b.dataset.go+'"]');
       if(m&&!m.classList.contains("on"))m.click();
-      document.getElementById("plan").scrollIntoView({behavior:reduce?"auto":"smooth"});
+      setTab("plan");
+      document.getElementById("top").scrollIntoView({behavior:reduce?"auto":"smooth"});
     });
   });
 
   // 가게 바로 찾기
   var chipsEl=document.getElementById("fChips"),res=document.getElementById("fRes"),fA=document.getElementById("fArea"),fW=document.getElementById("fWhat");
-  ["삼겹살","횟집","곱창","이자카야","포차","노래방","볼링장"].forEach(function(w){
-    var b=document.createElement("button");b.type="button";b.className="chip";b.textContent=w;
-    b.addEventListener("click",function(){fW.value=w;if(here&&!near.hidden)run(true);else run(false)});chipsEl.appendChild(b);
-  });
+  var head=document.getElementById("fHead"),out=document.getElementById("fOut");
+  function mk(box,text,fn){var b=document.createElement("button");b.type="button";b.className="chip";b.textContent=text;b.addEventListener("click",fn);box.appendChild(b)}
+  function mark(){
+    [[chipsEl,fW.value.trim()||(head.hidden?"":"맛집")],[document.getElementById("fAreas"),fA.value.trim()]].forEach(function(a){
+      a[0].querySelectorAll(".chip").forEach(function(b){var on=b.textContent===a[1];b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)})});
+  }
+  // 동네를 적었으면 그 동네, 비웠으면 내 위치에서 찾음
+  function go(){
+    if(fA.value.trim())run(false);
+    else if(here&&watchId!=null)run(true);
+    else locate();
+  }
+  ["맛집","삼겹살","횟집","곱창","이자카야","포차","노래방","볼링장"].forEach(function(w){mk(chipsEl,w,function(){fW.value=w;go()})});
+  ["천안 두정동","천안 불당동","아산 배방","청주 성안길","대전 둔산동","강남역","홍대입구역"].forEach(function(w){
+    mk(document.getElementById("fAreas"),w,function(){fA.value=w;if(head.hidden)mark();else go()})}); // 아직 찾기 전이면 동네만 정해 둠
+  fA.addEventListener("input",mark);fW.addEventListener("input",mark);
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
   // 내 위치 (실시간 따라가기)
   var near=document.getElementById("fNear"),nearMsg=document.getElementById("fNearMsg"),again=document.getElementById("fAgain");
-  var here=null,searchedAt=null,watchId=null,nmap=null,stopped=false;
+  var here=null,searchedAt=null,watchId=null,nmap=null,stopped=false,runNo=0;
   function stopWatch(){if(watchId!=null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null}
   function startWatch(){
     stopWatch();
@@ -521,6 +514,7 @@ footer{text-align:center;color:var(--mute);font-size:13px;margin-top:64px;paddin
   }
   function locate(){
     if(!navigator.geolocation){res.innerHTML='<p class="empty">이 기기에서는 내 위치를 쓸 수 없어요. 동네 이름을 적어 주세요.</p>';return}
+    showOut();near.hidden=true;head.hidden=true;
     res.innerHTML='<p class="hint">내 위치를 찾는 중… 휴대폰에서 위치 허용을 물으면 "허용"을 눌러 주세요.</p>';
     navigator.geolocation.getCurrentPosition(function(pos){
       here={x:pos.coords.longitude,y:pos.coords.latitude,acc:pos.coords.accuracy};
@@ -529,40 +523,47 @@ footer{text-align:center;color:var(--mute);font-size:13px;margin-top:64px;paddin
       res.innerHTML='<p class="empty">'+(err&&err.code===1?'위치 사용을 허용하지 않아서 못 찾았어요. 휴대폰 설정에서 이 사이트의 위치를 허용하거나, 동네 이름을 적어 주세요.':'지금 위치를 못 잡았어요. 잠시 뒤 다시 누르거나 동네 이름을 적어 주세요.')+'</p>';
     },{enableHighAccuracy:true,timeout:12000,maximumAge:30000});
   }
+  function showOut(){out.scrollIntoView({behavior:reduce?"auto":"smooth",block:"start"})}
   function run(useHere){
     if(!window.CCC_FIND)return;
     if(!useHere){here=null;stopWatch();near.hidden=true;nmap=null}
-    res.innerHTML='<p class="hint">찾는 중…</p>';
-    window.CCC_FIND(useHere?"":fA.value,fW.value,useHere?here:null).then(function(o){
-      if(useHere){fA.value="";fA.placeholder="내 위치 (지금 있는 곳)";}
+    if(useHere)fA.value="";
+    var what=fW.value.trim()||"맛집",area=useHere?"내 위치":fA.value.trim(),my=++runNo;
+    head.hidden=false;head.textContent=area+" 근처 "+what;mark();
+    res.innerHTML='<p class="hint">찾는 중…</p>';showOut();
+    window.CCC_FIND(useHere?"":area,what,useHere?here:null).then(function(o){
+      if(my!==runNo)return; // 그사이 다른 것을 찾았으면 버림
+      head.textContent=area+" 근처 "+what+(o.list.length?" "+o.list.length+"곳":"");
       if(!o.list.length){res.innerHTML='<p class="empty">근처에서 못 찾았어요. 다른 말로 적어 보세요.</p>';near.hidden=true;return;}
       var demo=o.list[0].demo;
       res.innerHTML=(demo?'<p class="demo">지금은 연습 화면이라 가게를 예시로 보여 드려요.</p>':'')+
-        (useHere&&!demo?'<p class="hint">내 위치에서 가까운 순서예요'+(fW.value.trim()?'':' (무엇을 비워 두면 "맛집"으로 찾아요)')+'.</p>':'')+
+        (demo?'':'<p class="hint" style="margin:0">'+(useHere?'가까운 순서예요.':'인기·정보가 많은 곳이 위에 나와요.')+'</p>')+
         o.list.map(function(p,i){return '<div class="card" id="near'+i+'">'+window.CCC_PLACE_HTML(p,useHere,useHere?i+1:0)+'</div>'}).join("");
       if(useHere&&!demo&&window.CCC_NEAR_MAP){
         near.hidden=false;again.hidden=true;searchedAt={x:here.x,y:here.y};nearMsg.textContent="내 위치를 따라가는 중";
         nmap=window.CCC_NEAR_MAP(document.getElementById("fMap"),here,o.list);
       }
-    }).catch(function(e){res.innerHTML='<p class="empty">'+esc(e.message||"찾다가 문제가 생겼어요")+'</p>'});
+    }).catch(function(e){
+      if(my!==runNo)return;near.hidden=true;
+      res.innerHTML='<p class="empty" role="alert">'+esc(e.message||"찾다가 문제가 생겼어요")+'</p>'+(e.conn?'<button type="button" class="chip">다시 시도</button>':'');
+      if(e.conn)res.querySelector("button").addEventListener("click",function(){run(useHere)});
+    });
   }
-  document.getElementById("findf").addEventListener("submit",function(e){e.preventDefault();run(false)});
-  document.getElementById("fHere").addEventListener("click",locate);
+  document.getElementById("findf").addEventListener("submit",function(e){e.preventDefault();document.activeElement.blur();go()});
   // 첫 화면 버튼·떠 있는 버튼 → 가게 찾기로 내려가서 바로 내 위치 찾기
   document.querySelectorAll("[data-here]").forEach(function(b){
     b.addEventListener("click",function(){
-      var f=document.getElementById("find");
-      f.scrollIntoView({behavior:reduce?"auto":"smooth",block:"start"});
-      locate();
+      setTab("find");fA.value="";locate();
     });
   });
   // 떠 있는 버튼: 첫 화면 버튼이 안 보이고, 가게 찾기 칸도 안 보일 때만 보임
   var fab=document.getElementById("hereFab"),seeHero=true,seeFind=false;
-  function fabShow(){fab.classList.toggle("show",!seeHero&&!seeFind)}
+  function fabShow(){fab.classList.toggle("show",tab==="find"&&!seeHero&&!seeFind)}
   if("IntersectionObserver" in window){
     new IntersectionObserver(function(es){seeHero=es[0].isIntersecting;fabShow()}).observe(document.querySelector(".here-btn"));
     new IntersectionObserver(function(es){seeFind=es[0].isIntersecting;fabShow()},{rootMargin:"-30% 0px -30% 0px"}).observe(document.getElementById("findf"));
-  }else fab.classList.add("show");
+  }else seeHero=false;
+  tabFromUrl();if(/[?&]mode=/.test(location.search))setTab("plan");fabShow();
   again.addEventListener("click",function(){if(here)run(true)});
   document.getElementById("fMe").addEventListener("click",function(){if(nmap&&here)nmap.center(here.x,here.y)});
   document.getElementById("fStop").addEventListener("click",function(){stopped=true;stopWatch();nearMsg.textContent="따라가기를 껐어요. 다시 켜려면 '내 위치에서 찾기'를 누르세요.";});

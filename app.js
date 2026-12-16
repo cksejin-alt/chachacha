@@ -1,6 +1,7 @@
 (function () {
   "use strict";
   var T = window.CCC_TYPES, G = window.CCC_GROUPS, MOODS = window.CCC_MOODS;
+  var TK = Object.keys(T); // 처음부터 있는 종류 (공유 링크 번호 순서)
   var KEY = (window.CHACHACHA_CONFIG || {}).KAKAO_JS_KEY || "";
   var REAL = false; // 카카오 연결 성공 여부
   var ps = null;
@@ -20,6 +21,7 @@
     date: today(),
     start: "18:30",
     mood: "meat",
+    own: ["", "", ""],   // 분위기 대신 직접 적은 차수별 종류
     dislikes: [],
     stops: stopsFromMood("meat"),
     planned: false,
@@ -29,6 +31,32 @@
   function stopsFromMood(id) {
     var m = MOODS.filter(function (x) { return x.id === id; })[0] || MOODS[0];
     return m.stops.map(newStop);
+  }
+  // 직접 적은 말 → 종류. 아는 종류면 그대로, 모르면 그 말로 찾는 종류를 새로 만듦.
+  // 공유 링크로도 들어오므로 글자·숫자·빈칸만 남김
+  function ownType(word, i) {
+    word = String(word || "").replace(/[^가-힣a-zA-Z0-9 ]/g, "").replace(/\s+/g, " ").trim().slice(0, 15).trim();
+    if (!word) return null;
+    var known = TK.filter(function (k) {
+      return T[k].label === word || T[k].label.split("·").indexOf(word) >= 0 || (word.length > 1 && T[k].kw.indexOf(word) === 0);
+    })[0];
+    if (known) return known;
+    var key = "x:" + word;
+    if (!T[key]) T[key] = { g: i ? "drink" : "food", label: word, emoji: "🍽️", kw: word, price: 25000, dur: i ? 90 : 100, own: true };
+    return key;
+  }
+  function applyOwn() {
+    var list = state.own.map(ownType).filter(Boolean);
+    if (list.length) state.stops = list.map(newStop);
+    return list.length > 0;
+  }
+  function startPlan() {
+    if (state.mode !== "j" && state.mood === "own" && !applyOwn()) {
+      toast("1차에 가고 싶은 곳을 적어 주세요");
+      var o = document.querySelector("[data-own]"); if (o) o.focus();
+      return;
+    }
+    planFrom(0);
   }
   function newStop(type) { return { type: type, dur: T[type].dur, budget: null, cands: [], pick: 0 }; }
 
@@ -80,15 +108,46 @@
   // ---------- 카카오 ----------
   function loadKakao() {
     return new Promise(function (res) {
-      if (!KEY) return res(false);
+      var done = false;
+      function end(ok) { if (done) return; done = true; clearTimeout(timer); res(ok); }
+      var timer = setTimeout(function () { end(false); }, 7000); // 응답 없이 멈춘 경우
+      // 반쯤 불러온 카카오가 남아 있으면 다시 시작하지 않으므로 지우고 새로 받음
+      delete window.kakao; delete window.daum;
       var s = document.createElement("script");
       s.src = "https://dapi.kakao.com/v2/maps/sdk.js?appkey=" + encodeURIComponent(KEY) + "&libraries=services&autoload=false";
       s.onload = function () {
-        try { kakao.maps.load(function () { ps = new kakao.maps.services.Places(); res(true); }); }
-        catch (e) { res(false); }
+        if (done) return;
+        try { kakao.maps.load(function () { if (done) return; try { ps = new kakao.maps.services.Places(); end(true); } catch (e) { end(false); } }); }
+        catch (e) { end(false); }
       };
-      s.onerror = function () { res(false); };
+      s.onerror = function () { end(false); };
       document.head.appendChild(s);
+    });
+  }
+  // 연결: 끊기면 3번까지 자동으로 다시 시도. 이미 시도 중이면 그 결과를 같이 기다림
+  var connFail = false, connecting = null;
+  function connect() {
+    if (REAL || !KEY) return Promise.resolve(REAL);
+    if (connecting) return connecting;
+    function attempt(left) {
+      return loadKakao().then(function (ok) {
+        if (ok || left <= 1) return ok;
+        return new Promise(function (r) { setTimeout(r, 1000); }).then(function () { return attempt(left - 1); });
+      });
+    }
+    connecting = attempt(3).then(function (ok) {
+      connecting = null; REAL = ok; connFail = !ok;
+      render();
+      if (ok && mc) hydrate().then(function () { var r = document.getElementById("result"); if (r) r.scrollIntoView({ block: "start" }); });
+      return ok;
+    });
+    return connecting;
+  }
+  // 가게를 찾기 전에 부름. 키가 있는데 연결이 안 되면 예시 가게 대신 오류로 알림
+  function needKakao() {
+    return connect().then(function (ok) {
+      if (ok || !KEY) return;
+      var e = new Error("지도 연결이 안 돼서 가게를 못 찾았어요. 잠시 뒤 다시 시도해 주세요."); e.conn = true; throw e;
     });
   }
   function kSearch(q, opt) {
@@ -167,7 +226,7 @@
   // i번째 차부터 끝까지 다시 찾기
   function planFrom(i) {
     state.loading = true; render();
-    return findCenter().then(function (center) {
+    return needKakao().then(findCenter).then(function (center) {
       var chain = Promise.resolve();
       state.stops.forEach(function (s, k) {
         if (k < i) return;
@@ -213,7 +272,7 @@
   function unpackPlan(o) {
     state.area = o.a || ""; state.people = o.n || 4; state.date = o.d || today(); state.start = o.t || "18:30";
     state.center = o.c ? { x: o.c[0], y: o.c[1], name: state.area } : null;
-    state.stops = (o.s || []).filter(function (s) { return T[s.k]; }).map(function (s) {
+    state.stops = (o.s || []).filter(function (s, i) { if (/^x:/.test(s.k)) s.k = ownType(s.k.slice(2), i); return T[s.k]; }).map(function (s) {
       var st = newStop(s.k); st.dur = s.m || st.dur; st.budget = s.b;
       if (s.p) st.cands = [{ id: s.p.i, name: s.p.n, cat: s.p.c, addr: s.p.a, phone: s.p.h, url: s.p.u, x: s.p.x, y: s.p.y, demo: !!s.p.e }];
       return st;
@@ -221,7 +280,6 @@
     state.mood = null; state.planned = state.stops.length > 0;
   }
   // 짧은 공유 링크: 가게 번호·좌표만 담고, 이름·주소는 열 때 카카오에서 다시 불러옴
-  var TK = Object.keys(T);
   function b36(n) { n = Math.round(n); return (n < 0 ? "_" : "") + Math.abs(n).toString(36); }
   function u36(s) { return s.charAt(0) === "_" ? -parseInt(s.slice(1), 36) : parseInt(s, 36); }
   // all = true 이면 차수마다 후보 4곳까지 담음 (후보 보내고 물어보기용, 형식 3)
@@ -232,7 +290,7 @@
       var s = state.stops[i], p = pickOf(s);
       var list = all ? [p].concat(s.cands.filter(function (c) { return c !== p; })).slice(0, 4) : [p];
       for (var k = 0; k < list.length; k++) if (!list[k] || list[k].demo || !/^\d+$/.test(String(list[k].id))) return null;
-      parts.push([b36(TK.indexOf(s.type)), b36(s.dur / 10), s.budget == null || s.budget === "" ? "" : b36(s.budget / 100),
+      parts.push([T[s.type].own ? "!" + encodeURIComponent(T[s.type].label) : b36(TK.indexOf(s.type)), b36(s.dur / 10), s.budget == null || s.budget === "" ? "" : b36(s.budget / 100),
         list.map(function (q) { return b36(+q.id) + "!" + b36(Math.round(q.x * 1e5) - cx) + "!" + b36(Math.round(q.y * 1e5) - cy); }).join("~")].join("-"));
     }
     return ["3", b64e(state.area || ""), b36(cx), b36(cy), b36(state.people), (state.date || "").replace(/-/g, "").slice(2), (state.start || "").replace(":", "")].concat(parts).join(".");
@@ -264,8 +322,8 @@
     state.start = a[6] && a[6].length === 4 ? a[6].slice(0, 2) + ":" + a[6].slice(2) : "18:30";
     state.center = { x: cx / 1e5, y: cy / 1e5, name: state.area };
     var multi = false;
-    state.stops = a.slice(7).map(function (seg) {
-      var f = seg.split("-"), type = TK[u36(f[0])];
+    state.stops = a.slice(7).map(function (seg, i) {
+      var f = seg.split("-"), type = f[0].charAt(0) === "!" ? ownType(f[0].slice(1), i) : TK[u36(f[0])];
       if (!T[type]) return null;
       var st = newStop(type); st.dur = u36(f[1]) * 10 || st.dur; st.budget = f[2] === "" ? null : u36(f[2]) * 100;
       st.cands = (f[3] || "").split("~").filter(Boolean).map(function (q) {
@@ -361,7 +419,12 @@
       MOODS.map(function (m, mi) {
         return '<button type="button" class="mood' + (state.mood === m.id ? " on" : "") + '" data-act="mood" data-val="' + m.id + '">' +
           '<span class="me">0' + (mi + 1) + '</span><b>' + m.label + '</b><small>' + m.desc + "</small></button>";
-      }).join("") + "</div></section>" +
+      }).join("") +
+      '<button type="button" class="mood' + (state.mood === "own" ? " on" : "") + '" data-act="mood" data-val="own" aria-expanded="' + (state.mood === "own") + '">' +
+      '<span class="me">0' + (MOODS.length + 1) + '</span><b>직접 적기</b><small>먹고 싶은 것을 내가 정함</small></button></div>' +
+      (state.mood === "own" ? '<div class="own-in">' + state.own.map(function (w, i) {
+        return '<label><span>' + (i + 1) + '차</span><input class="inp" data-own="' + i + '" maxlength="15" autocomplete="off" enterkeyhint="' + (i < 2 ? "next" : "go") + '" placeholder="' + ["예: 초밥, 파스타", "예: 와인바 (없으면 비워 두기)", "예: 노래방 (없으면 비워 두기)"][i] + '" value="' + esc(w) + '"></label>';
+      }).join("") + "</div>" : "") + "</section>" +
       '<label class="starts">시작 시각 <input type="time" class="inp" data-bind="start" value="' + esc(state.start) + '" step="600"></label>' +
       '<button type="button" class="btn big" data-act="plan"' + (state.loading ? " disabled" : "") + ">" + (state.loading ? "코스 짜는 중…" : "코스 짜 줘") + "</button>";
   }
@@ -381,7 +444,7 @@
   }
 
   function jSetup() {
-    var foods = Object.keys(T).filter(function (k) { return T[k].g === "food"; });
+    var foods = Object.keys(T).filter(function (k) { return T[k].g === "food" && !T[k].own; });
     return '<section class="q"><h2><span class="n">1</span>언제 시작해요?</h2><div class="row two">' +
       '<label class="fld"><span>날짜</span><input type="date" class="inp" data-bind="date" value="' + esc(state.date) + '"></label>' +
       '<label class="fld"><span>시작 시각</span><input type="time" class="inp" data-bind="start" value="' + esc(state.start) + '" step="600"></label></div></section>' +
@@ -427,7 +490,8 @@
       '<div class="sum"><div class="sum-t">' + esc([dateLabel(state.date), state.area, state.people + "명"].filter(Boolean).join(" · ")) + "</div>" +
       '<div class="sum-n"><div><small>1인</small><b>' + manwon(pp) + '</b></div><div><small>총</small><b>' + manwon(pp * state.people) + "</b></div>" +
       '<div><small>끝나는 시각</small><b>' + (sch.length ? hm(sch[sch.length - 1].end) : "-") + "</b></div></div>" +
-      '<p class="hint">금액은 그 종류 가게의 보통 수준으로 잡은 대략값이에요. 가게는 근처에서 카카오 지도 추천 순서(인기·정보가 많은 곳이 위)로 골랐어요.</p></div>';
+      '<p class="hint">금액은 그 종류 가게의 보통 수준으로 잡은 대략값이에요. 가게는 근처에서 카카오 지도 추천 순서(인기·정보가 많은 곳이 위)로 골랐어요.' +
+      (state.stops.some(function (s) { return T[s.type].own && (s.budget == null || s.budget === ""); }) ? " 직접 적은 종류는 1인 2.5만원으로 어림했어요." : "") + '</p></div>';
     if (state.ask) h += '<div class="ask in-r"><b>친구가 보낸 후보예요</b><span>차수마다 마음에 드는 곳을 눌러 보고, 단톡방에 번호로 답해 주세요. 예) 1차 ②, 2차 ①</span></div>';
     if (!anyDemo) h += '<div id="map" class="map" role="img" aria-label="코스 지도"></div>';
 
@@ -482,10 +546,10 @@
       '<div class="modes" role="tablist">' +
       '<button type="button" role="tab" aria-selected="' + J + '" class="' + (J ? "on" : "") + '" data-act="mode" data-val="j"><b>파워J</b><small>분 단위로 내가 정함</small></button>' +
       '<button type="button" role="tab" aria-selected="' + !J + '" class="' + (!J ? "on" : "") + '" data-act="mode" data-val="normal"><b>일반</b><small>3번 누르면 끝</small></button></div>' +
-      (REAL ? "" : '<div class="demo top">지금은 연습 화면이라 가게를 예시로 보여 드려요.</div>') +
+      (!KEY ? '<div class="demo top">지금은 연습 화면이라 가게를 예시로 보여 드려요.</div>' : connFail ? '<div class="demo top" role="alert">지도 연결이 안 됐어요. 인터넷을 확인하고 다시 시도해 주세요. <button type="button" class="chip" data-act="reconn">다시 시도</button></div>' : "") +
       '<div class="setup">' + (J ? jSetup() : normalSetup()) + "</div>" + result() + (J ? savedBlock() : "");
     var ft = document.querySelector("footer");
-    if (ft) ft.textContent = REAL ? "가게 정보: 카카오 지도 · 금액은 대략값이에요" : "연습 화면 · 가게와 주소는 모두 예시예요";
+    if (ft) ft.textContent = KEY ? "가게 정보: 카카오 지도 · 금액은 대략값이에요" : "연습 화면 · 가게와 주소는 모두 예시예요";
     window.scrollTo(0, y);
     if (keepFocus) { var a = document.getElementById("area"); a.focus(); a.setSelectionRange(a.value.length, a.value.length); }
     if (REAL && state.planned && !state.loading) drawMap();
@@ -519,6 +583,7 @@
     readArea();
     switch (act) {
       case "mode":
+        if (val === "j" && state.mode !== "j" && state.mood === "own" && !state.planned) applyOwn(); // 적은 내용을 파워J로 이어 감
         state.mode = val; store(MODE_KEY, val);
         if (val === "j") state.mood = state.mood; // 고른 내용 그대로 둠
         render(); break;
@@ -531,7 +596,12 @@
         }, function () { toast("위치 권한이 없어서 못 찾았어요. 동네 이름을 적어 주세요"); }, { timeout: 10000, enableHighAccuracy: true, maximumAge: 30000 });
         break;
       case "ppl": state.people = Math.max(2, Math.min(50, state.people + (+val))); render(); break;
-      case "mood": state.mood = val; state.stops = stopsFromMood(val); state.planned = false; render(); break;
+      case "mood":
+        state.mood = val; state.planned = false;
+        if (val !== "own") state.stops = stopsFromMood(val);
+        render();
+        if (val === "own") document.querySelector("[data-own]").focus();
+        break;
       case "dislike":
         var k = state.dislikes.indexOf(val);
         if (k >= 0) state.dislikes.splice(k, 1); else state.dislikes.push(val);
@@ -543,7 +613,9 @@
         var pickT = Object.keys(T).filter(function (k) { return T[k].g === ng && usedT.indexOf(k) < 0 && state.dislikes.indexOf(k) < 0; })[0] || "arcade";
         state.stops.push(newStop(pickT)); state.mood = null; render(); break;
       case "rmstop": state.stops.splice(+val, 1); state.mood = null; if (!state.stops.length) state.planned = false; render(); break;
-      case "plan": planFrom(0); break;
+      case "plan": startPlan(); break;
+      case "reconn":
+        b.disabled = true; b.textContent = "연결하는 중…"; connect(); break;
       case "next":
         var s = state.stops[+val]; s.pick = (s.pick + 1) % s.cands.length;
         if (+val < state.stops.length - 1) planFrom(+val + 1); else render();
@@ -583,9 +655,15 @@
   });
   document.addEventListener("input", function (e) {
     if (e.target.id === "area") { state.area = e.target.value; state.center = null; }
+    if (e.target.hasAttribute("data-own")) state.own[+e.target.getAttribute("data-own")] = e.target.value;
   });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Enter" && e.target.id === "area") { e.preventDefault(); readArea(); planFrom(0); }
+    if (e.key === "Enter" && e.target.id === "area") { e.preventDefault(); readArea(); startPlan(); }
+    if (e.key === "Enter" && !e.isComposing && e.target.hasAttribute("data-own")) {
+      e.preventDefault();
+      var nx = document.querySelector('[data-own="' + (+e.target.getAttribute("data-own") + 1) + '"]');
+      if (nx) nx.focus(); else startPlan();
+    }
   });
 
   // ---------- 시작 ----------
@@ -598,12 +676,11 @@
   if (mc) { try { unpackShort(mc[1]); m = mc; } catch (e) { toast("링크가 깨져서 코스를 못 불러왔어요"); } }
   render();
   // ---------- 가게 바로 찾기 (코스 없이 한 곳만) ----------
-  var kakaoReady = null;
   window.CCC_FIND = function (area, what, here) {
     area = (area || "").trim(); what = (what || "").trim();
     if (!what && here) what = "맛집";
     if (!what) return Promise.reject(new Error("무엇을 찾을지 적어 주세요 (예: 삼겹살)"));
-    return (kakaoReady || Promise.resolve(REAL)).then(function () {
+    return needKakao().then(function () {
       if (!REAL) {
         var from = { x: 127.1135, y: 36.8151 };
         return { center: area || "예시 동네", list: [0, 1, 2, 3, 4, 5].map(function (i) {
@@ -664,11 +741,7 @@
     };
   };
 
-  kakaoReady = loadKakao().then(function (ok) {
-    REAL = ok;
-    if (KEY && !ok) toast("카카오 지도 연결이 안 돼서 연습 모드로 보여 드려요");
-    render();
-    if (ok && mc) hydrate().then(function () { var r = document.getElementById("result"); if (r) r.scrollIntoView({ block: "start" }); });
+  connect().then(function () {
     if (m) { var r = document.getElementById("result"); if (r) r.scrollIntoView({ block: "start" }); }
   });
 })();
