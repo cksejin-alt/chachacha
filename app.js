@@ -107,7 +107,7 @@
 
   // ---------- 카카오 ----------
   var SITE = "https://cksejin-alt.github.io/chachacha/";
-  var OK_HOSTS = ["cksejin-alt.github.io", "localhost:8767"]; // 카카오에 등록한 주소. 등록을 바꾸면 여기도 바꿈
+  var OK_HOSTS = ["cksejin-alt.github.io", "sytool.bojang-plan.workers.dev", "localhost:8767"]; // 카카오에 등록한 주소. 등록을 바꾸면 여기도 바꿈
   var connWhy = ""; // 연결 실패 이유: addr 등록 안 된 주소 / slow 응답 느림 / block 막힘·끊김
   function connMsg() {
     if (connWhy === "addr") return "지금 연 주소에서는 지도를 쓸 수 없어요. 아래 '정식 사이트 열기'를 눌러 주세요.";
