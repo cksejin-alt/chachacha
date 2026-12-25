@@ -618,9 +618,9 @@
       case "geo":
         if (!navigator.geolocation) return toast("이 기기에서는 내 위치를 쓸 수 없어요");
         toast("내 위치를 찾는 중…");
-        navigator.geolocation.getCurrentPosition(function (pos) {
-          state.area = "내 위치"; state.center = { x: pos.coords.longitude, y: pos.coords.latitude, name: "내 위치" }; render(); toast("내 위치로 정했어요");
-        }, function () { toast("위치 권한이 없어서 못 찾았어요. 동네 이름을 적어 주세요"); }, { timeout: 10000, enableHighAccuracy: true, maximumAge: 30000 });
+        window.CCC_HERE(function (h) {
+          state.area = "내 위치"; state.center = { x: h.x, y: h.y, name: "내 위치" }; render(); toast("내 위치로 정했어요");
+        }, function (err) { toast((err && err.code === 1 ? "위치 권한이 없어서" : "지금 위치를 못 잡아서") + " 못 찾았어요. 동네 이름을 적어 주세요"); });
         break;
       case "ppl": state.people = Math.max(2, Math.min(50, state.people + (+val))); render(); break;
       case "mood":
@@ -747,6 +747,32 @@
     return placeCard(p, p.d != null ? (here ? "내 위치에서 " : "입력한 동네에서 ") + moveLabel(p.d) : "", num);
   };
   window.CCC_DIST = dist;
+  // 내 위치: 빠른 위치(와이파이·기지국)와 정밀 위치(위성)를 같이 물어봄.
+  // 오차 300m 안이면 바로 쓰고, 아니면 3초까지만 더 나은 위치를 기다림
+  var lastFix = null;
+  window.CCC_HERE = function (ok, fail) {
+    if (lastFix && lastFix.acc <= 300 && Date.now() - lastFix.at < 60000) return ok(lastFix);
+    var best = null, done = false, late = false, left = 2;
+    function finish() { if (done || !best) return; done = true; clearTimeout(timer); lastFix = best; ok(best); }
+    function good(pos) {
+      var c = pos.coords; left--;
+      if (!best || c.accuracy < best.acc) best = { x: c.longitude, y: c.latitude, acc: c.accuracy, at: Date.now() };
+      if (done) lastFix = best; // 뒤늦게 온 더 정확한 위치는 다음에 씀
+      else if (late || !left || best.acc <= 300) finish();
+    }
+    function bad(err) {
+      left--;
+      if (best && !left) finish();
+      else if (!done && !best && !left) { done = true; clearTimeout(timer); if (fail) fail(err); }
+    }
+    var timer = setTimeout(function () { late = true; finish(); }, 3000);
+    navigator.geolocation.getCurrentPosition(good, bad, { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 });
+    navigator.geolocation.getCurrentPosition(good, bad, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+  };
+  // 전에 위치를 허용한 기기면 화면이 열릴 때 미리 잡아 둠 (허용 전이면 묻지 않음)
+  if (navigator.geolocation && navigator.permissions && navigator.permissions.query) {
+    navigator.permissions.query({ name: "geolocation" }).then(function (p) { if (p.state === "granted") window.CCC_HERE(function () {}); }).catch(function () {});
+  }
   // 내 위치 지도: 파란 점(나) + 번호 핀(가게). move(x, y)로 파란 점을 옮김
   window.CCC_NEAR_MAP = function (el, here, list) {
     if (!REAL || !el) return null;

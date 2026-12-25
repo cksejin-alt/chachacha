@@ -309,7 +309,7 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:24px 20px calc
     document.body.classList.toggle("wide",t==="find"&&found);
   }
   function tabFromUrl(){
-    if(/^#([pc]=|plan)/.test(location.hash))setTab("plan");else if(location.hash==="#find")setTab("find");
+    if(/^#[pc]=/.test(location.hash))setTab("plan");
   }
   tabs.forEach(function(b){b.addEventListener("click",function(){setTab(b.dataset.tab)})});
   addEventListener("hashchange",tabFromUrl);
@@ -336,28 +336,33 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:24px 20px calc
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
   // 내 위치 (실시간 따라가기)
   var near=document.getElementById("fNear"),nearMsg=document.getElementById("fNearMsg"),again=document.getElementById("fAgain");
-  var here=null,searchedAt=null,watchId=null,nmap=null,stopped=false,runNo=0;
+  var here=null,searchedAt=null,watchId=null,nmap=null,stopped=false,runNo=0,fixUntil=0;
   function stopWatch(){if(watchId!=null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null}
+  function follow(){
+    var moved=searchedAt&&window.CCC_DIST?window.CCC_DIST(searchedAt,here):0;
+    // 빠른 위치로 먼저 찾은 뒤 정밀 위치가 다르게 나오면 한 번만 조용히 고침
+    if(moved>150&&Date.now()<fixUntil&&here.acc<searchedAt.acc){fixUntil=0;run(true,true)}
+    else if(moved>300){again.hidden=false;nearMsg.textContent="찾은 곳에서 "+(moved>=1000?(moved/1000).toFixed(1)+"km":Math.round(moved/10)*10+"m")+" 움직였어요";}
+    else nearMsg.textContent="내 위치를 따라가는 중"+(here.acc>150?" (지금은 오차가 커요: 약 "+Math.round(here.acc/10)*10+"m)":"");
+  }
   function startWatch(){
     stopWatch();
     watchId=navigator.geolocation.watchPosition(function(pos){
       here={x:pos.coords.longitude,y:pos.coords.latitude,acc:pos.coords.accuracy};
       if(nmap)nmap.move(here.x,here.y);
-      var moved=searchedAt&&window.CCC_DIST?window.CCC_DIST(searchedAt,here):0;
-      if(moved>300){again.hidden=false;nearMsg.textContent="찾은 곳에서 "+(moved>=1000?(moved/1000).toFixed(1)+"km":Math.round(moved/10)*10+"m")+" 움직였어요";}
-      else nearMsg.textContent="내 위치를 따라가는 중"+(here.acc>150?" (지금은 오차가 커요: 약 "+Math.round(here.acc/10)*10+"m)":"");
+      follow();
     },function(){},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
   }
   function locate(){
     if(!navigator.geolocation){res.innerHTML='<p class="empty">이 기기에서는 내 위치를 쓸 수 없어요. 동네 이름을 적어 주세요.</p>';return}
     showOut();near.hidden=true;bar.hidden=true;
     res.innerHTML='<p class="hint">내 위치를 찾는 중… 휴대폰에서 위치 허용을 물으면 "허용"을 눌러 주세요.</p>';
-    navigator.geolocation.getCurrentPosition(function(pos){
-      here={x:pos.coords.longitude,y:pos.coords.latitude,acc:pos.coords.accuracy};
-      stopped=false;run(true);startWatch();
+    window.CCC_HERE(function(h){
+      here={x:h.x,y:h.y,acc:h.acc};
+      stopped=false;fixUntil=Date.now()+20000;run(true);startWatch();
     },function(err){
       res.innerHTML='<p class="empty">'+(err&&err.code===1?'위치 사용을 허용하지 않아서 못 찾았어요. 휴대폰 설정에서 이 사이트의 위치를 허용하거나, 동네 이름을 적어 주세요.':'지금 위치를 못 잡았어요. 잠시 뒤 다시 누르거나 동네 이름을 적어 주세요.')+'</p>';
-    },{enableHighAccuracy:true,timeout:12000,maximumAge:30000});
+    });
   }
   document.getElementById("fEdit").addEventListener("click",function(){document.querySelector(".find-in").scrollIntoView({behavior:reduce?"auto":"smooth"});fA.focus({preventScroll:true})});
   function showOut(){found=true;document.body.classList.add("wide");out.scrollIntoView({behavior:reduce?"auto":"smooth",block:"start"})}
@@ -369,28 +374,30 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:24px 20px calc
       '<a href="https://map.kakao.com/link/search/'+k+'" target="_blank" rel="noopener">카카오맵에서 찾기 ↗</a></div>'+
       '<p class="hint">확인용: '+esc(location.host||"파일로 열림")+' · '+e.conn+'</p>';
   }
-  function run(useHere){
+  function run(useHere,quiet){
     if(!window.CCC_FIND)return;
     if(!useHere){here=null;stopWatch();near.hidden=true;nmap=null}
     if(useHere)fA.value="";
-    var what=fW.value.trim()||"맛집",area=useHere?"내 위치":fA.value.trim(),my=++runNo;
+    var what=fW.value.trim()||"맛집",area=useHere?"내 위치":fA.value.trim(),my=++runNo,at=useHere?here:null;
     bar.hidden=false;head.textContent=area+" 근처 "+what;mark();
-    res.innerHTML='<p class="hint">찾는 중…</p>';showOut();
-    window.CCC_FIND(useHere?"":area,what,useHere?here:null).then(function(o){
+    if(!quiet){res.innerHTML='<p class="hint">찾는 중…</p>';showOut()}
+    window.CCC_FIND(useHere?"":area,what,at).then(function(o){
       if(my!==runNo)return; // 그사이 다른 것을 찾았으면 버림
       head.textContent=area+" 근처 "+what+(o.list.length?" "+o.list.length+"곳":"");
+      if(useHere)searchedAt=at;
       if(!o.list.length){res.innerHTML='<p class="empty">근처에서 못 찾았어요. 다른 말로 적어 보세요.</p>';near.hidden=true;return;}
       var demo=o.list[0].demo;
       res.innerHTML=(demo?'<p class="demo">지금은 연습 화면이라 가게를 예시로 보여 드려요.</p>':'')+
         (demo?'':'<p class="hint" style="margin:0">'+(useHere?'가까운 순서예요.':'인기·정보가 많은 곳이 위에 나와요.')+'</p>')+
         o.list.map(function(p,i){return '<div class="card" id="near'+i+'">'+window.CCC_PLACE_HTML(p,useHere,useHere?i+1:0)+'</div>'}).join("");
       if(useHere&&!demo&&window.CCC_NEAR_MAP){
-        near.hidden=false;again.hidden=true;searchedAt={x:here.x,y:here.y};nearMsg.textContent="내 위치를 따라가는 중";
-        nmap=window.CCC_NEAR_MAP(document.getElementById("fMap"),here,o.list);
+        near.hidden=false;again.hidden=true;nearMsg.textContent="내 위치를 따라가는 중";
+        nmap=window.CCC_NEAR_MAP(document.getElementById("fMap"),at,o.list);
       }
-      showOut(); // 목록이 다 그려진 뒤에 내려야 끝까지 내려감
+      if(!quiet)showOut(); // 목록이 다 그려진 뒤에 내려야 끝까지 내려감
+      if(useHere&&here&&here!==at)follow(); // 찾는 사이에 정밀 위치가 왔으면 바로 견줘 봄
     }).catch(function(e){
-      if(my!==runNo)return;near.hidden=true;showOut();
+      if(my!==runNo||quiet)return;near.hidden=true;showOut();
       res.innerHTML='<p class="empty" role="alert">'+esc(e.message||"찾다가 문제가 생겼어요")+'</p>'+(e.conn?connHelp(e,useHere?what:area+" "+what):'');
       if(e.conn&&e.conn!=="addr")res.querySelector("button").addEventListener("click",function(){run(useHere)});
     });
@@ -402,7 +409,9 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:24px 20px calc
       fA.value="";mark();locate();
     });
   });
-  tabFromUrl();if(/[?&]mode=/.test(location.search))setTab("plan");
+  // 언제 열어도 첫 화면은 '가게 찾기' 맨 위. 받은 코스 링크만 코스부터 보임
+  if("scrollRestoration" in history)history.scrollRestoration="manual";
+  tabFromUrl();
   again.addEventListener("click",function(){if(here)run(true)});
   document.getElementById("fMe").addEventListener("click",function(){if(nmap&&here)nmap.center(here.x,here.y)});
   document.getElementById("fStop").addEventListener("click",function(){stopped=true;stopWatch();nearMsg.textContent="따라가기를 껐어요. 다시 켜려면 '내 위치에서 찾기'를 누르세요.";});
