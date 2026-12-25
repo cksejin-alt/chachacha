@@ -482,8 +482,63 @@
       '<button type="button" class="btn big" data-act="plan"' + (state.loading ? " disabled" : "") + ">" + (state.loading ? "후보 찾는 중…" : "차수별 후보 찾기") + "</button>";
   }
 
-  // from = 거리 글("1차에서 도보 5분"), num = 지도 핀 번호
-  function placeCard(p, from, num) {
+  // 인기 근거 글에서 대표 음식만 떼어 냄: "캐치테이블 평점 4.9 · 후기 2,388개 · 스시 오마카세" → 음식 + 나머지
+  function tasteOf(why) {
+    var a = why.split(" · "), last = a[a.length - 1];
+    var food = a.length > 1 && !/\d|평점|후기|대기|웨이팅|예약|캐치테이블|다이닝코드/.test(last) ? a.pop() : "";
+    return { food: food, proof: a.join(" · ").replace(/평점 (\d)/, "★ $1") };
+  }
+
+  // 가게 앞 미리보기(카카오 거리뷰). 화면에 들어온 가게만 불러오고, 휴대폰이 버겁지 않게 4곳까지만 살려 둠
+  var RV = [], rvClient = null, rvEye = null;
+  function rvShow(el) {
+    if (!el.isConnected || el.querySelector(".rv")) return;
+    var id = el.dataset.pv, hit = RV.filter(function (r) { return r.id === id; })[0];
+    if (hit) { // 화면을 다시 그려도 이미 받은 사진은 그대로 옮겨 씀
+      RV.push(RV.splice(RV.indexOf(hit), 1)[0]);
+      el.appendChild(hit.box); el.classList.toggle("ok", hit.ok); if (hit.ok) hit.rv.relayout();
+      return;
+    }
+    var pos = new kakao.maps.LatLng(+el.dataset.y, +el.dataset.x), box = document.createElement("div");
+    box.className = "rv"; box.inert = true; el.appendChild(box);
+    var me = { id: id, box: box, ok: false };
+    function none() { var c = box.parentNode; if (c && !me.ok) c.classList.add("none"); }
+    RV.push(me);
+    if (RV.length > 4) { var old = RV.shift(); if (old.box.parentNode) old.box.parentNode.classList.remove("ok"); old.box.remove(); }
+    rvClient = rvClient || new kakao.maps.RoadviewClient();
+    rvClient.getNearestPanoId(pos, 100, function (pano) {
+      if (!pano) return none();
+      if (RV.indexOf(me) < 0) return;
+      me.rv = new kakao.maps.Roadview(box);
+      kakao.maps.event.addListener(me.rv, "init", function () {
+        var v = me.rv.getProjection().viewpointFromCoords(pos, 0);
+        me.rv.setViewpoint({ pan: v.pan, tilt: 0, zoom: -3 }); // -3 = 가장 넓게
+        me.ok = true;
+        if (box.parentNode) { box.parentNode.classList.remove("none"); box.parentNode.classList.add("ok"); }
+      });
+      me.rv.setPanoId(pano, pos);
+      setTimeout(none, 15000);
+    });
+  }
+  window.CCC_PV = function () {
+    var els = document.querySelectorAll(".pv");
+    if (!els.length) return;
+    if (!REAL || !window.IntersectionObserver || !kakao.maps.RoadviewClient || (navigator.connection && navigator.connection.saveData)) {
+      els.forEach(function (el) { el.classList.add("none"); });
+      return;
+    }
+    if (rvEye) rvEye.disconnect();
+    rvEye = new IntersectionObserver(function (list) {
+      list.forEach(function (e) {
+        clearTimeout(e.target.rvT); // 휙 지나가는 가게는 받지 않음
+        if (e.isIntersecting) e.target.rvT = setTimeout(function () { rvShow(e.target); }, 300);
+      });
+    }, { threshold: 0.4 });
+    els.forEach(function (el) { rvEye.observe(el); });
+  };
+
+  // from = 거리 글("1차에서 도보 5분"), num = 지도 핀 번호, pick = 눌러서 고르는 후보(미리보기를 눌러도 링크로 나가지 않음)
+  function placeCard(p, from, num, pick) {
     var acts = "", more = "";
     if (p.phone) acts += '<a href="tel:' + esc(p.phone) + '">전화 ' + esc(p.phone) + "</a>";
     if (p.url) acts += '<a href="' + esc(p.url) + '" target="_blank" rel="noopener">카카오맵 ↗</a>';
@@ -495,9 +550,14 @@
       more += '<a href="https://app.catchtable.co.kr/ct/map/search-map?showTabs=true&serviceType=INTEGRATION&keyword=' + kw + "&keywordSearch=" + kw + '&isInitSearch=1" target="_blank" rel="noopener">캐치테이블 ↗</a>';
       more += '<a href="https://www.diningcode.com/list.dc?query=' + kw + '" target="_blank" rel="noopener">다이닝코드 ↗</a>';
     }
-    return '<div class="pname">' + (num ? '<span class="no">' + num + "</span>" : "") + esc(p.name) + (p.cat && p.name.indexOf(p.cat) < 0 ? ' <span class="cat">' + esc(p.cat) + "</span>" : "") + "</div>" +
+    var t = p.hot ? tasteOf(p.hot) : null, own = HOT_BY_ID[String(p.id)], tag = pick || !p.url ? "div" : "a";
+    var badge = t ? '<span class="hot' + (p.hotLv === "pop" ? ' pop">⭐ 동네 인기' : '">🔥 예약 어려운 집') + "</span>" : "";
+    var pv = p.demo || p.x == null ? badge : "<" + tag + ' class="pv" data-pv="' + esc(String(p.id)) + '" data-x="' + p.x + '" data-y="' + p.y + '"' +
+      (tag === "a" ? ' href="' + esc(p.url) + '" target="_blank" rel="noopener" aria-label="' + esc(p.name) + ' 사진·메뉴 보기"' : "") + ">" +
+      '<span class="pv-w">가게 앞 모습 불러오는 중</span>' + badge + (tag === "a" ? '<span class="pv-go">사진·메뉴 보기 ↗</span>' : "") + "</" + tag + ">";
+    return '<div class="pname">' + (num ? '<span class="no">' + num + "</span>" : "") + esc(p.name) + (p.cat && p.name.indexOf(p.cat) < 0 ? ' <span class="cat">' + esc(p.cat) + "</span>" : "") + "</div>" + pv +
+      (t ? '<div class="taste">' + "<b>" + esc(t.food || (own && T[own.type] ? T[own.type].label : "")) + "</b>" + "<span>" + esc(t.proof) + "</span></div>" : "") +
       (from ? '<div class="dd">' + from + "</div>" : "") + (p.addr ? '<div class="addr">' + esc(p.addr) + "</div>" : "") +
-      (p.hot ? '<div class="hot' + (p.hotLv === "pop" ? " pop" : "") + '">' + (p.hotLv === "pop" ? "⭐ 동네 인기" : "🔥 예약 어려운 집") + "<span>" + esc(p.hot) + "</span></div>" : "") +
       (acts ? '<div class="acts">' + acts + "</div>" : "") + (more ? '<div class="more">' + more + "</div>" : "");
   }
 
@@ -536,7 +596,7 @@
           var prev = i === 0 ? state.center : pickOf(state.stops[i - 1]);
           var dd = dist(prev, c);
           return '<label class="cand' + (k === s.pick ? " on" : "") + '"><input type="radio" name="c' + i + '" data-act="pick" data-stop="' + i + '" data-val="' + k + '"' + (k === s.pick ? " checked" : "") + ">" +
-            placeCard(c, (i === 0 ? "모이는 곳에서 " : i + "차에서 ") + moveLabel(dd), state.ask ? k + 1 : 0) + "</label>";
+            placeCard(c, (i === 0 ? "모이는 곳에서 " : i + "차에서 ") + moveLabel(dd), state.ask ? k + 1 : 0, true) + "</label>";
         }).join("") + "</div>";
         if (i < state.stops.length - 1) h += '<button type="button" class="btn ghost wide" data-act="refind" data-val="' + (i + 1) + '">이 가게 근처로 ' + (i + 2) + "차부터 다시 찾기</button>";
       }
@@ -544,7 +604,7 @@
       h += "</div></li>";
     });
     h += "</ol>";
-    h += '<p class="hint">가게는 근처에서 카카오 지도 추천 순서(인기·정보가 많은 곳이 위)로 골랐어요.</p>';
+    h += '<p class="hint">가게는 근처에서 카카오 지도 추천 순서(인기·정보가 많은 곳이 위)로 골랐어요. 사진은 가게 앞 거리 모습이라 옆 건물이 보일 수도 있어요.</p>';
     if (hasMany) h += '<div class="ask"><b>정하기 전에 친구들한테 물어볼까요?</b><span>차수마다 후보를 번호로 정리해서 복사해 드려요. 단톡방에 붙여 넣고 "뭐 먹을래?" 물어보세요.</span>' +
       sendBtn(true, askFirst ? "" : " ghost") + "</div>";
     h += '<div class="share">' + sendBtn(false, askFirst ? " ghost" : "") +
@@ -580,6 +640,7 @@
     row = document.getElementById("areaRow"); if (row) row.scrollLeft = rowX;
     if (keepFocus) { var a = document.getElementById("area"); a.focus(); a.setSelectionRange(a.value.length, a.value.length); }
     if (REAL && state.planned && !state.loading) drawMap();
+    window.CCC_PV();
   }
 
   function drawMap() {

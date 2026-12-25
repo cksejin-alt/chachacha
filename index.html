@@ -109,7 +109,22 @@ a.pin{text-decoration:none;display:inline-block}
 .dd{font-size:14px;font-weight:700;color:var(--ok);margin-top:2px}
 .addr{color:var(--mute);font-size:14px}
 .hot{display:inline-block;margin-top:8px;font-size:13px;font-weight:700;color:var(--acc-d);background:var(--acc-bg);border-radius:8px;padding:4px 10px}
-.hot span{font-weight:500;margin-left:8px}
+/* 가게 앞 미리보기. 카카오 표시(왼쪽 아래)는 가리지 않고, 확대 단추(오른쪽)만 칸 밖으로 뺌 */
+.pv{display:grid;place-items:center;position:relative;height:190px;margin:10px 0 8px;border-radius:12px;overflow:hidden;background:var(--soft);color:var(--mute);text-decoration:none}
+.pv.none{display:block;height:auto;background:none;overflow:visible}
+.pv.none .pv-w,.pv.none .rv,.pv.none .pv-go{display:none}
+.pv.none .hot{position:static}
+.pv-w{font-size:14px}
+.rv{position:absolute;inset:0 -72px 0 0;opacity:0;pointer-events:none;transition:opacity .4s}
+.pv.ok .rv{opacity:1}
+.pv .hot{position:absolute;left:10px;top:10px;margin:0;z-index:2}
+.pv-go{position:absolute;right:10px;bottom:10px;z-index:2;background:var(--card);color:var(--ink);font-size:14px;font-weight:700;border-radius:999px;padding:7px 13px;box-shadow:0 1px 4px rgba(60,40,25,.3)}
+a.pv:hover .pv-go{background:var(--acc);color:#fff}
+.find-r .card:has(>.pv:not(.none)){display:flex;flex-direction:column}
+.find-r .card>.pv:not(.none){order:-1;margin:-16px -16px 14px;border-radius:15px 15px 0 0}
+.taste{margin:4px 0 6px}
+.taste b{display:block;font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.35;color:var(--acc-d)}
+.taste span{font-size:14px;font-weight:600}
 .hot.pop{background:var(--star-bg);color:var(--star)}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .acts a{flex:1 1 auto;min-height:48px;padding:0 8px;border:1px solid var(--line2);border-radius:12px;font-size:15px;font-weight:600;text-decoration:none;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center}
@@ -388,8 +403,9 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:24px 20px calc
       if(!o.list.length){res.innerHTML='<p class="empty">근처에서 못 찾았어요. 다른 말로 적어 보세요.</p>';near.hidden=true;return;}
       var demo=o.list[0].demo;
       res.innerHTML=(demo?'<p class="demo">지금은 연습 화면이라 가게를 예시로 보여 드려요.</p>':'')+
-        (demo?'':'<p class="hint" style="margin:0">'+(useHere?'가까운 순서예요.':'인기·정보가 많은 곳이 위에 나와요.')+'</p>')+
+        (demo?'':'<p class="hint" style="margin:0">'+(useHere?'가까운 순서예요.':'인기·정보가 많은 곳이 위에 나와요.')+' 사진은 가게 앞 거리 모습이라 옆 건물이 보일 수도 있어요.</p>')+
         o.list.map(function(p,i){return '<div class="card" id="near'+i+'">'+window.CCC_PLACE_HTML(p,useHere,useHere?i+1:0)+'</div>'}).join("");
+      window.CCC_PV();
       if(useHere&&!demo&&window.CCC_NEAR_MAP){
         near.hidden=false;again.hidden=true;nearMsg.textContent="내 위치를 따라가는 중";
         nmap=window.CCC_NEAR_MAP(document.getElementById("fMap"),at,o.list);
