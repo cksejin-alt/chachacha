@@ -154,7 +154,7 @@
     connecting = attempt(3).then(function (ok) {
       connecting = null; REAL = ok; connFail = !ok;
       render();
-      if (ok && mc) hydrate().then(function () { var r = document.getElementById("result"); if (r) r.scrollIntoView({ block: "start" }); });
+      if (ok && mc) hydrate().then(function () { var r = document.getElementById("result"); if (r) r.scrollIntoView({ block: "start", behavior: "instant" }); });
       return ok;
     });
     return connecting;
@@ -241,6 +241,7 @@
   }
   // i번째 차부터 끝까지 다시 찾기
   function planFrom(i) {
+    state.ask = false; // 받은 후보 대신 새로 찾으면 단톡방 번호와 달라짐
     state.loading = true; render();
     return needKakao().then(findCenter).then(function (center) {
       var chain = Promise.resolve();
@@ -420,7 +421,7 @@
     return '<section class="q"><h2><span class="n">' + num + '</span>어디서 모여요?</h2>' +
       '<div class="row"><input id="area" class="inp" placeholder="예: 천안 두정동, 강남역" value="' + esc(state.area) + '" autocomplete="off">' +
       '<button type="button" class="btn ghost" data-act="geo">내 위치</button></div>' +
-      '<div class="chips">' + AREA_CHIPS.map(function (a) { return chip("area", a, a, state.area === a); }).join("") + "</div></section>";
+      '<div class="area-row" id="areaRow">' + AREA_CHIPS.map(function (a) { return chip("area", a, a, state.area === a); }).join("") + "</div></section>";
   }
   function peopleBlock(num) {
     return '<section class="q"><h2><span class="n">' + num + '</span>몇 명이에요?</h2>' +
@@ -432,12 +433,12 @@
   function normalSetup() {
     return areaBlock(1) + peopleBlock(2) +
       '<section class="q"><h2><span class="n">3</span>오늘 분위기는?</h2><div class="moods">' +
-      MOODS.map(function (m, mi) {
+      MOODS.map(function (m) {
         return '<button type="button" class="mood' + (state.mood === m.id ? " on" : "") + '" data-act="mood" data-val="' + m.id + '">' +
-          '<span class="me">0' + (mi + 1) + '</span><b>' + m.label + '</b><small>' + m.desc + "</small></button>";
+          '<b>' + m.label + '</b><small>' + m.desc + "</small></button>";
       }).join("") +
       '<button type="button" class="mood' + (state.mood === "own" ? " on" : "") + '" data-act="mood" data-val="own" aria-expanded="' + (state.mood === "own") + '">' +
-      '<span class="me">0' + (MOODS.length + 1) + '</span><b>직접 적기</b><small>먹고 싶은 것을 내가 정함</small></button></div>' +
+      '<b>직접 적기</b><small>먹고 싶은 것을 내가 정함</small></button></div>' +
       (state.mood === "own" ? '<div class="own-in">' + state.own.map(function (w, i) {
         return '<label><span>' + (i + 1) + '차</span><input class="inp" data-own="' + i + '" maxlength="15" autocomplete="off" enterkeyhint="' + (i < 2 ? "next" : "go") + '" placeholder="' + ["예: 초밥, 파스타", "예: 와인바 (없으면 비워 두기)", "예: 노래방 (없으면 비워 두기)"][i] + '" value="' + esc(w) + '"></label>';
       }).join("") + "</div>" : "") + "</section>" +
@@ -481,35 +482,44 @@
       '<button type="button" class="btn big" data-act="plan"' + (state.loading ? " disabled" : "") + ">" + (state.loading ? "후보 찾는 중…" : "차수별 후보 찾기") + "</button>";
   }
 
-  function placeCard(p, extra) {
-    var links = "";
-    if (p.phone) links += '<a href="tel:' + esc(p.phone) + '">' + esc(p.phone) + "</a>";
-    if (p.url) links += '<a href="' + esc(p.url) + '" target="_blank" rel="noopener">카카오맵 ↗</a>';
+  // from = 거리 글("1차에서 도보 5분"), num = 지도 핀 번호
+  function placeCard(p, from, num) {
+    var acts = "", more = "";
+    if (p.phone) acts += '<a href="tel:' + esc(p.phone) + '">전화 ' + esc(p.phone) + "</a>";
+    if (p.url) acts += '<a href="' + esc(p.url) + '" target="_blank" rel="noopener">카카오맵 ↗</a>';
     if (!p.demo && p.addr) {
       var area2 = (p.addr.split(" ")[1] || "").replace(/(시|군|구)$/, "");
       // 지점 이름(…점)이 있으면 가게 이름만, 없으면 도시 이름을 앞에 붙여 검색
       var kw = encodeURIComponent((/점$/.test(p.name) || !area2 ? "" : area2 + " ") + p.name);
-      links += '<a href="https://map.naver.com/p/search/' + kw + '" target="_blank" rel="noopener">네이버지도 ↗</a>';
-      links += '<a href="https://app.catchtable.co.kr/ct/map/search-map?showTabs=true&serviceType=INTEGRATION&keyword=' + kw + "&keywordSearch=" + kw + '&isInitSearch=1" target="_blank" rel="noopener">캐치테이블 ↗</a>';
-      links += '<a href="https://www.diningcode.com/list.dc?query=' + kw + '" target="_blank" rel="noopener">다이닝코드 ↗</a>';
+      more += '<a href="https://map.naver.com/p/search/' + kw + '" target="_blank" rel="noopener">네이버지도 ↗</a>';
+      more += '<a href="https://app.catchtable.co.kr/ct/map/search-map?showTabs=true&serviceType=INTEGRATION&keyword=' + kw + "&keywordSearch=" + kw + '&isInitSearch=1" target="_blank" rel="noopener">캐치테이블 ↗</a>';
+      more += '<a href="https://www.diningcode.com/list.dc?query=' + kw + '" target="_blank" rel="noopener">다이닝코드 ↗</a>';
     }
-    var hot = p.hot ? '<div class="hot' + (p.hotLv === "pop" ? " pop" : "") + '">' + (p.hotLv === "pop" ? "⭐ 동네 인기" : "🔥 예약 어려운 집") + "<span>" + esc(p.hot) + "</span></div>" : "";
-    return hot + '<div class="pname">' + esc(p.name) + (p.cat && p.name.indexOf(p.cat) < 0 ? ' <span class="cat">' + esc(p.cat) + "</span>" : "") + "</div>" +
-      (p.addr ? '<div class="addr">' + esc(p.addr) + "</div>" : "") + (links ? '<div class="links">' + links + "</div>" : "") + (extra || "");
+    return '<div class="pname">' + (num ? '<span class="no">' + num + "</span>" : "") + esc(p.name) + (p.cat && p.name.indexOf(p.cat) < 0 ? ' <span class="cat">' + esc(p.cat) + "</span>" : "") + "</div>" +
+      (from ? '<div class="dd">' + from + "</div>" : "") + (p.addr ? '<div class="addr">' + esc(p.addr) + "</div>" : "") +
+      (p.hot ? '<div class="hot' + (p.hotLv === "pop" ? " pop" : "") + '">' + (p.hotLv === "pop" ? "⭐ 동네 인기" : "🔥 예약 어려운 집") + "<span>" + esc(p.hot) + "</span></div>" : "") +
+      (acts ? '<div class="acts">' + acts + "</div>" : "") + (more ? '<div class="more">' + more + "</div>" : "");
   }
 
   function result() {
     if (!state.planned) return "";
     var sch = schedule(), J = state.mode === "j", pp = perPerson();
     var anyDemo = state.stops.some(function (s) { var p = pickOf(s); return p && p.demo; });
-    var h = '<section id="result" class="result">' +
-      '<div class="sum"><div class="sum-t">' + esc([dateLabel(state.date), state.area, state.people + "명"].filter(Boolean).join(" · ")) + "</div>" +
+    var hasMany = state.stops.some(function (s) { return s.cands.length > 1; });
+    var askFirst = J && hasMany; // 파워J는 후보를 물어보는 것이, 일반은 정한 코스를 보내는 것이 먼저
+    function sendBtn(cands, cls) {
+      return '<button type="button" class="btn' + cls + '" data-act="' + (cands ? 'copycands">후보 보내고 물어보기' : 'copytext">정한 코스 단톡방에 보내기') + "</button>";
+    }
+    var h = '<section id="result" class="result"><div class="side">' +
+      (state.ask ? '<div class="ask in-r"><b>친구가 보낸 후보예요</b><span>차수마다 마음에 드는 곳을 눌러 보고, 단톡방에 번호로 답해 주세요. 예) 1차 ②, 2차 ①</span></div>' : "") +
+      '<div class="sum"><div class="sum-h"><div class="sum-t">' + esc([dateLabel(state.date), state.area, state.people + "명"].filter(Boolean).join(" · ")) + "</div>" +
+      '<button type="button" class="link-btn" data-act="edit">조건 바꾸기</button></div>' +
       '<div class="sum-n"><div><small>1인</small><b>' + manwon(pp) + '</b></div><div><small>총</small><b>' + manwon(pp * state.people) + "</b></div>" +
       '<div><small>끝나는 시각</small><b>' + (sch.length ? hm(sch[sch.length - 1].end) : "-") + "</b></div></div>" +
-      '<p class="hint">금액은 그 종류 가게의 보통 수준으로 잡은 대략값이에요. 가게는 근처에서 카카오 지도 추천 순서(인기·정보가 많은 곳이 위)로 골랐어요.' +
-      (state.stops.some(function (s) { return T[s.type].own && (s.budget == null || s.budget === ""); }) ? " 직접 적은 종류는 1인 2.5만원으로 어림했어요." : "") + '</p></div>';
-    if (state.ask) h += '<div class="ask in-r"><b>친구가 보낸 후보예요</b><span>차수마다 마음에 드는 곳을 눌러 보고, 단톡방에 번호로 답해 주세요. 예) 1차 ②, 2차 ①</span></div>';
-    if (!anyDemo) h += '<div id="map" class="map" role="img" aria-label="코스 지도"></div>';
+      '<p class="hint">금액은 그 종류 가게의 보통 수준으로 잡은 대략값이에요.' +
+      (state.stops.some(function (s) { return T[s.type].own && (s.budget == null || s.budget === ""); }) ? " 직접 적은 종류는 1인 2.5만원으로 어림했어요." : "") + "</p></div>" +
+      (state.ask ? "" : sendBtn(askFirst, " send")) +
+      (anyDemo ? "" : '<div id="map" class="map" role="img" aria-label="코스 지도"></div>') + '</div><div class="main">';
 
     h += '<ol class="tl">';
     state.stops.forEach(function (s, i) {
@@ -520,28 +530,28 @@
         '<span class="kind">' + t.label + '</span><span class="won">1인 ' + manwon(priceOf(s)) + "</span></div>";
       if (!p) h += '<div class="empty">근처에서 ' + t.label + '을(를) 못 찾았어요. 종류를 바꿔 보세요.</div>';
       else if (!J) {
-        h += placeCard(p) + (s.cands.length > 1 ? '<button type="button" class="btn ghost sm" data-act="next" data-val="' + i + '">다른 곳 보기 (' + (s.pick + 1) + "/" + s.cands.length + ")</button>" : "");
+        h += placeCard(p) + (s.cands.length > 1 ? '<button type="button" class="btn ghost wide" data-act="next" data-val="' + i + '">다른 곳 보기 (' + (s.pick + 1) + "/" + s.cands.length + ")</button>" : "");
       } else {
         h += '<div class="cands">' + s.cands.slice(0, 4).map(function (c, k) {
           var prev = i === 0 ? state.center : pickOf(state.stops[i - 1]);
           var dd = dist(prev, c);
           return '<label class="cand' + (k === s.pick ? " on" : "") + '"><input type="radio" name="c' + i + '" data-act="pick" data-stop="' + i + '" data-val="' + k + '"' + (k === s.pick ? " checked" : "") + ">" +
-            '<div class="cand-b">' + placeCard(c, '<div class="dd">' + (i === 0 ? "모이는 곳에서 " : (i) + "차에서 ") + moveLabel(dd) + "</div>") + "</div></label>";
+            placeCard(c, (i === 0 ? "모이는 곳에서 " : i + "차에서 ") + moveLabel(dd), state.ask ? k + 1 : 0) + "</label>";
         }).join("") + "</div>";
-        if (i < state.stops.length - 1) h += '<button type="button" class="btn ghost sm" data-act="refind" data-val="' + (i + 1) + '">이 가게 근처로 ' + (i + 2) + "차부터 다시 찾기</button>";
+        if (i < state.stops.length - 1) h += '<button type="button" class="btn ghost wide" data-act="refind" data-val="' + (i + 1) + '">이 가게 근처로 ' + (i + 2) + "차부터 다시 찾기</button>";
       }
       if (state.people >= 8 && p && t.g !== "play") h += '<div class="warn">' + state.people + "명이라 미리 전화해서 자리를 잡아 두세요.</div>";
       h += "</div></li>";
     });
     h += "</ol>";
-    var hasMany = state.stops.some(function (s) { return s.cands.length > 1; });
+    h += '<p class="hint">가게는 근처에서 카카오 지도 추천 순서(인기·정보가 많은 곳이 위)로 골랐어요.</p>';
     if (hasMany) h += '<div class="ask"><b>정하기 전에 친구들한테 물어볼까요?</b><span>차수마다 후보를 번호로 정리해서 복사해 드려요. 단톡방에 붙여 넣고 "뭐 먹을래?" 물어보세요.</span>' +
-      '<button type="button" class="btn" data-act="copycands">후보 보내고 물어보기</button></div>';
-    h += '<div class="share"><button type="button" class="btn' + (hasMany ? " ghost" : "") + '" data-act="copytext">정한 코스 단톡방에 보내기</button>' +
+      sendBtn(true, askFirst ? "" : " ghost") + "</div>";
+    h += '<div class="share">' + sendBtn(false, askFirst ? " ghost" : "") +
       '<button type="button" class="btn ghost" data-act="copylink">링크만 복사</button>' +
       '<button type="button" class="btn ghost" data-act="save">이 코스 저장</button></div>';
-    h += '<p class="hint small">영업시간·휴무일은 가게마다 달라요. 출발 전에 카카오맵에서 한 번 확인하세요.</p>';
-    h += "</section>";
+    h += '<p class="hint">영업시간·휴무일은 가게마다 달라요. 출발 전에 카카오맵에서 한 번 확인하세요.</p>';
+    h += "</div></section>";
     return h;
   }
 
@@ -557,16 +567,17 @@
   function render() {
     var J = state.mode === "j";
     var keepFocus = document.activeElement && document.activeElement.id === "area";
-    var y = window.scrollY;
+    var y = window.scrollY, row = document.getElementById("areaRow"), rowX = row ? row.scrollLeft : 0;
     app.innerHTML =
       '<div class="modes" role="tablist">' +
-      '<button type="button" role="tab" aria-selected="' + J + '" class="' + (J ? "on" : "") + '" data-act="mode" data-val="j"><b>파워J</b><small>분 단위로 내가 정함</small></button>' +
-      '<button type="button" role="tab" aria-selected="' + !J + '" class="' + (!J ? "on" : "") + '" data-act="mode" data-val="normal"><b>일반</b><small>3번 누르면 끝</small></button></div>' +
+      '<button type="button" role="tab" aria-selected="' + !J + '" data-act="mode" data-val="normal"><b>일반</b><small>3번 누르면 끝</small></button>' +
+      '<button type="button" role="tab" aria-selected="' + J + '" data-act="mode" data-val="j"><b>파워J</b><small>분 단위로 내가 정함</small></button></div>' +
       (!KEY ? '<div class="demo top">지금은 연습 화면이라 가게를 예시로 보여 드려요.</div>' : connFail ? '<div class="demo top" role="alert">' + connMsg().replace("아래 ", "") + ' ' + (connWhy === "addr" ? '<a class="chip" href="' + SITE + '">정식 사이트 열기</a>' : '<button type="button" class="chip" data-act="reconn">다시 시도</button>') + '</div>' : "") +
       '<div class="setup">' + (J ? jSetup() : normalSetup()) + "</div>" + result() + (J ? savedBlock() : "");
     var ft = document.querySelector("footer");
     if (ft) ft.textContent = KEY ? "가게 정보: 카카오 지도 · 금액은 대략값이에요" : "연습 화면 · 가게와 주소는 모두 예시예요";
-    window.scrollTo(0, y);
+    window.scrollTo({ top: y, behavior: "instant" });
+    row = document.getElementById("areaRow"); if (row) row.scrollLeft = rowX;
     if (keepFocus) { var a = document.getElementById("area"); a.focus(); a.setSelectionRange(a.value.length, a.value.length); }
     if (REAL && state.planned && !state.loading) drawMap();
   }
@@ -582,12 +593,12 @@
       var ll = new kakao.maps.LatLng(p.y, p.x); bounds.extend(ll); path.push(ll);
       new kakao.maps.CustomOverlay({ map: map, position: ll, yAnchor: 1.1, content: '<div class="pin">' + (i + 1) + "차 " + T[s.type].label + "</div>" });
     });
-    if (path.length > 1) new kakao.maps.Polyline({ map: map, path: path, strokeWeight: 4, strokeColor: "#ff5a36", strokeOpacity: 0.9, strokeStyle: "shortdash" });
+    if (path.length > 1) new kakao.maps.Polyline({ map: map, path: path, strokeWeight: 4, strokeColor: "#c8401a", strokeOpacity: 0.9, strokeStyle: "shortdash" });
     if (state.center && state.center.name === "내 위치") {
       var mll = new kakao.maps.LatLng(state.center.y, state.center.x); bounds.extend(mll);
       new kakao.maps.CustomOverlay({ map: map, position: mll, xAnchor: 0.5, yAnchor: 0.5, zIndex: 9, content: '<div class="me-dot" title="내 위치"></div>' });
-      map.setBounds(bounds, 40, 40, 40, 40);
-    } else if (path.length > 1) map.setBounds(bounds, 40, 40, 40, 40);
+      map.setBounds(bounds, 50, 60, 30, 60);
+    } else if (path.length > 1) map.setBounds(bounds, 50, 60, 30, 60);
   }
 
   // ---------- 동작 ----------
@@ -630,6 +641,7 @@
         state.stops.push(newStop(pickT)); state.mood = null; render(); break;
       case "rmstop": state.stops.splice(+val, 1); state.mood = null; if (!state.stops.length) state.planned = false; render(); break;
       case "plan": startPlan(); break;
+      case "edit": app.scrollIntoView({ block: "start" }); break;
       case "reconn":
         b.disabled = true; b.textContent = "연결하는 중…"; connect(); break;
       case "next":
@@ -732,7 +744,7 @@
     });
   };
   window.CCC_PLACE_HTML = function (p, here, num) {
-    return placeCard(p, p.d != null ? '<div class="dd">' + (num ? '<b class="no">' + num + "</b>" : "") + (here ? "내 위치에서 " : "적은 동네에서 ") + moveLabel(p.d) + "</div>" : "");
+    return placeCard(p, p.d != null ? (here ? "내 위치에서 " : "입력한 동네에서 ") + moveLabel(p.d) : "", num);
   };
   window.CCC_DIST = dist;
   // 내 위치 지도: 파란 점(나) + 번호 핀(가게). move(x, y)로 파란 점을 옮김
@@ -744,7 +756,7 @@
     list.slice(0, 6).forEach(function (p, i) {
       if (p.x == null) return;
       var ll = LL(p.y, p.x); if (i < 4) bounds.extend(ll);
-      new kakao.maps.CustomOverlay({ map: map, position: ll, yAnchor: 1.1, content: '<a class="pin pn" href="#near' + i + '" title="' + esc(p.name) + '">' + (i + 1) + "</a>" });
+      new kakao.maps.CustomOverlay({ map: map, position: ll, yAnchor: 1.1, zIndex: 8 - i, content: '<a class="pin pn" href="#near' + i + '" title="' + esc(p.name) + '">' + (i + 1) + "</a>" });
     });
     var me = new kakao.maps.CustomOverlay({ map: map, position: LL(here.y, here.x), xAnchor: 0.5, yAnchor: 0.5, zIndex: 9, content: '<div class="me-dot" title="내 위치"></div>' });
     // 지도 칸 크기가 바뀌면(화면 회전·첫 표시) 다시 맞춤
@@ -758,6 +770,6 @@
   };
 
   connect().then(function () {
-    if (m) { var r = document.getElementById("result"); if (r) r.scrollIntoView({ block: "start" }); }
+    if (m) { var r = document.getElementById("result"); if (r) r.scrollIntoView({ block: "start", behavior: "instant" }); }
   });
 })();
