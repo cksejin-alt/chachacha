@@ -409,7 +409,7 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:24px 20px calc
       if(!o.list.length){res.innerHTML='<p class="empty">근처에서 못 찾았어요. 다른 말로 적어 보세요.</p>';near.hidden=true;return;}
       var demo=o.list[0].demo;
       res.innerHTML=(demo?'<p class="demo">지금은 연습 화면이라 가게를 예시로 보여 드려요.</p>':'')+
-        (demo?'':'<p class="hint" style="margin:0">'+(useHere?'가까운 순서예요.':what==="놀거리"?'종류별로 번갈아 보여 드려요.':'인기·정보가 많은 곳이 위에 나와요.')+' 사진은 가게 앞 거리 모습이라 옆 건물이 보일 수도 있어요.</p>')+
+        (demo?'':'<p class="hint" style="margin:0">'+(what==="맛집"&&o.list[0].hot?'🔥 예약 어려운 집과 ⭐ 동네 인기가 먼저 나와요.':useHere?'가까운 순서예요.':what==="놀거리"?'종류별로 번갈아 보여 드려요.':'인기·정보가 많은 곳이 위에 나와요.')+' 사진은 가게 앞 거리 모습이라 옆 건물이 보일 수도 있어요.</p>')+
         o.list.map(function(p,i){return '<div class="card" id="near'+i+'">'+window.CCC_PLACE_HTML(p,useHere,useHere?i+1:0)+'</div>'}).join("");
       window.CCC_PV();
       if(useHere&&!demo&&window.CCC_NEAR_MAP){

@@ -803,14 +803,20 @@
           list.forEach(markHot);
           // 목록(예약 어려운 집)에서 검색어와 맞는 종류·이름이고 2km 안이면 끼워 넣음
           var SYN = { "초밥": "japanese", "스시": "japanese", "오마카세": "japanese", "일식": "japanese", "회": "hoe", "횟집": "hoe", "고기": "samgyup", "고깃집": "samgyup", "돼지": "samgyup", "파스타": "western", "피자": "western", "양식": "western", "냉면": "hansik" };
+          var best = what === "맛집"; // 맛집은 종류를 가리지 않고 목록의 가게를 모두 후보로
           if (c) HOT.forEach(function (h) {
-            var t = T[h.type], hit = h.name.indexOf(what) >= 0 || SYN[what] === h.type || (t && (t.kw.indexOf(what) >= 0 || t.label.indexOf(what) >= 0 || what.indexOf(t.kw) >= 0));
+            var t = T[h.type], hit = best || h.name.indexOf(what) >= 0 || SYN[what] === h.type || (t && (t.kw.indexOf(what) >= 0 || t.label.indexOf(what) >= 0 || what.indexOf(t.kw) >= 0));
             if (!hit || list.some(function (p) { return String(p.id) === String(h.id); })) return;
             if (dist(c, h) > (here ? 1000 : 2000)) return;
             list.push({ id: String(h.id), name: h.name, cat: "", addr: h.addr || "", phone: h.phone || "", url: "https://place.map.kakao.com/" + h.id, x: h.x, y: h.y, hot: h.why, hotLv: h.lv });
           });
           if (c) list.forEach(function (p) { p.d = dist(c, p); });
-          if (here) list.sort(function (a, b) { return a.d - b.d; });
+          if (best) { // 예약 어려운 집 → 동네 인기(가까운 순, 10곳까지) → 나머지
+            var top = list.filter(function (p) { return p.hot; }).sort(function (a, b) { return ((a.hotLv === "pop") - (b.hotLv === "pop")) || a.d - b.d; }).slice(0, 10);
+            var rest = list.filter(function (p) { return !p.hot; });
+            if (here) rest.sort(function (a, b) { return a.d - b.d; });
+            list = top.concat(rest);
+          } else if (here) list.sort(function (a, b) { return a.d - b.d; });
           else list = list.filter(function (p) { return p.hot; }).concat(list.filter(function (p) { return !p.hot; }));
           return { center: area, list: list, here: !!here };
         });
