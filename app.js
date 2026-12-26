@@ -173,6 +173,8 @@
       }, opt || {});
     });
   }
+  // 동네 이름 → 지도 위치. "배방"은 카카오가 외곽 유적지(맹씨행단)를 먼저 주므로 시내인 배방역으로 찾음
+  function areaSearch(q) { return kSearch(/^(충남\s*)?(아산시?\s*)?배방읍?$/.test(q) ? "배방역 1호선" : q); }
   // 카카오에서 "놀거리"로 찾으면 공원·공연장이 나오므로, 종류별로 찾아 하나씩 번갈아 섞음
   function kFind(q, opt) {
     // 경찰·학교·군부대 사격장은 일반인이 못 가므로 뺌
@@ -217,7 +219,7 @@
     if (state.center && state.center.name === q) return Promise.resolve(state.center);
     if (!q) return Promise.reject(new Error("어디서 모이는지 적어 주세요"));
     if (!REAL) { state.center = { x: 127.1135, y: 36.8151, name: q }; return Promise.resolve(state.center); }
-    return kSearch(q).then(function (d) {
+    return areaSearch(q).then(function (d) {
       if (!d.length) throw new Error("'" + q + "'을(를) 지도에서 못 찾았어요. 동네 이름이나 역 이름으로 다시 적어 주세요");
       state.center = { x: +d[0].x, y: +d[0].y, name: q };
       return state.center;
@@ -787,7 +789,7 @@
           return { name: "(예시) " + what + " " + "가나다라마바"[i] + "점", cat: "", addr: (area || "예시 동네") + " 예시로 " + (12 + i * 7), phone: "", url: "", d: 120 + i * 140, demo: true };
         }) };
       }
-      var getC = here ? Promise.resolve({ x: here.x, y: here.y }) : area ? kSearch(area).then(function (d) {
+      var getC = here ? Promise.resolve({ x: here.x, y: here.y }) : area ? areaSearch(area).then(function (d) {
         if (!d.length) throw new Error("'" + area + "'을(를) 지도에서 못 찾았어요");
         return { x: +d[0].x, y: +d[0].y };
       }) : Promise.resolve(null);
