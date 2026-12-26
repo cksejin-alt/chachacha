@@ -173,6 +173,17 @@
       }, opt || {});
     });
   }
+  // 카카오에서 "놀거리"로 찾으면 공원·공연장이 나오므로, 종류별로 찾아 하나씩 번갈아 섞음
+  function kFind(q, opt) {
+    // 경찰·학교·군부대 사격장은 일반인이 못 가므로 뺌
+    if (/사격장$/.test(q)) return kSearch(q, opt).then(function (d) { return d.filter(function (p) { return !/경찰|학교|연수원|예비군|부대/.test(p.place_name + p.category_name); }); });
+    if (!/^놀\s*거리$/.test(q)) return kSearch(q, opt);
+    return Promise.all(window.CCC_PLAY.map(function (w) { return kFind(w, opt); })).then(function (lists) {
+      var out = [], seen = {};
+      for (var i = 0; i < 15; i++) lists.forEach(function (l) { if (l[i] && !seen[l[i].id]) { seen[l[i].id] = 1; out.push(l[i]); } });
+      return out;
+    });
+  }
   function fromKakao(d) {
     var cat = (d.category_name || "").split(" > ");
     return { id: d.id, name: d.place_name, cat: cat[cat.length - 1] || "", addr: d.road_address_name || d.address_name || "",
@@ -218,9 +229,9 @@
     else {
       var kw = T[type].kw;
       var opt = function (r) { return { x: from.x, y: from.y, radius: r, sort: kakao.maps.services.SortBy.ACCURACY }; };
-      get = kSearch(kw, opt(700)).then(function (d) {
+      get = kFind(kw, opt(700)).then(function (d) {
         if (d.length >= 4) return d;
-        return kSearch(kw, opt(1500)).then(function (d2) { return d2.length >= 3 ? d2 : kSearch(kw, opt(4000)); });
+        return kFind(kw, opt(1500)).then(function (d2) { return d2.length >= 3 ? d2 : kFind(kw, opt(4000)); });
       }).then(function (d) { return d.map(fromKakao); });
     }
     return get.then(function (list) {
@@ -360,7 +371,7 @@
     state.stops.forEach(function (s) {
       s.cands.forEach(function (c, k) {
         if (!c.need) return;
-        var find = function (r) { return kSearch(T[s.type].kw, { x: c.x, y: c.y, radius: r }).then(function (d) { return d.filter(function (x) { return String(x.id) === c.id; })[0]; }); };
+        var find = function (r) { return kFind(T[s.type].kw, { x: c.x, y: c.y, radius: r }).then(function (d) { return d.filter(function (x) { return String(x.id) === c.id; })[0]; }); };
         jobs.push(find(50).then(function (hit) { return hit || find(300); }).then(function (hit) {
           if (hit) { var p = fromKakao(hit); p.id = String(p.id); s.cands[k] = markHot(p); } else c.need = false;
         }));
@@ -782,11 +793,13 @@
       }) : Promise.resolve(null);
       return getC.then(function (c) {
         var opt = c ? { x: c.x, y: c.y, radius: here ? 1500 : 2000, sort: here ? kakao.maps.services.SortBy.DISTANCE : kakao.maps.services.SortBy.ACCURACY } : {};
-        var go = kSearch(what, opt);
+        var go = kFind(what, opt);
         // 내 위치: 1.5km 안에 3곳도 안 나오면 3km까지 넓힘
-        if (here) go = go.then(function (d) { return d.length >= 3 ? d : kSearch(what, { x: c.x, y: c.y, radius: 3000, sort: kakao.maps.services.SortBy.DISTANCE }); });
+        if (here) go = go.then(function (d) { return d.length >= 3 ? d : kFind(what, { x: c.x, y: c.y, radius: 3000, sort: kakao.maps.services.SortBy.DISTANCE }); });
+        // 사격장처럼 드문 곳: 하나도 없으면 10km까지
+        if (c) go = go.then(function (d) { return d.length ? d : kFind(what, { x: c.x, y: c.y, radius: 10000, sort: kakao.maps.services.SortBy.DISTANCE }); });
         return go.then(function (d) {
-          var list = d.map(fromKakao).slice(0, 10);
+          var list = d.map(fromKakao).slice(0, /^놀\s*거리$/.test(what) ? 16 : 10);
           list.forEach(markHot);
           // 목록(예약 어려운 집)에서 검색어와 맞는 종류·이름이고 2km 안이면 끼워 넣음
           var SYN = { "초밥": "japanese", "스시": "japanese", "오마카세": "japanese", "일식": "japanese", "회": "hoe", "횟집": "hoe", "고기": "samgyup", "고깃집": "samgyup", "돼지": "samgyup", "파스타": "western", "피자": "western", "양식": "western", "냉면": "hansik" };

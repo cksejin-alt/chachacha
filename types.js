@@ -30,7 +30,8 @@ window.CCC_TYPES = {
   golf:     { g: "play",  label: "스크린골프", emoji: "⛳", kw: "스크린골프",   price: 30000, dur: 120 },
   darts:    { g: "play",  label: "다트",       emoji: "🎯", kw: "다트",         price: 10000, dur: 60 },
   board:    { g: "play",  label: "보드게임카페",emoji: "🎲", kw: "보드게임카페", price: 8000,  dur: 90 },
-  escape:   { g: "play",  label: "방탈출",     emoji: "🔐", kw: "방탈출",       price: 22000, dur: 70 }
+  escape:   { g: "play",  label: "방탈출",     emoji: "🔐", kw: "방탈출",       price: 22000, dur: 70 },
+  play:     { g: "play",  label: "놀거리",     emoji: "🎯", kw: "놀거리",       price: 12000, dur: 70 } // 새 종류는 맨 뒤에만 (공유 링크가 순서를 씀)
 };
 
 window.CCC_GROUPS = {

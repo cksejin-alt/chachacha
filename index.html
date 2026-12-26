@@ -282,6 +282,7 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:24px 20px calc
     </div>
     <div id="fOut">
       <div class="res-bar" id="fBar" hidden><p id="fHead"></p><button type="button" class="link-btn" id="fEdit">조건 바꾸기</button></div>
+      <div class="area-row" id="fPlay" role="group" aria-label="놀거리 종류" hidden></div>
       <div class="near" id="fNear" hidden>
         <div class="near-bar"><span id="fNearMsg">내 위치를 따라가는 중</span>
           <button type="button" class="chip" id="fAgain" hidden>여기서 다시 찾기</button>
@@ -333,9 +334,13 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:24px 20px calc
   var chipsEl=document.getElementById("fChips"),res=document.getElementById("fRes"),fA=document.getElementById("fArea"),fW=document.getElementById("fWhat");
   var bar=document.getElementById("fBar"),head=document.getElementById("fHead"),out=document.getElementById("fOut");
   function mk(box,text,fn){var b=document.createElement("button");b.type="button";b.className="chip";b.textContent=text;b.addEventListener("click",fn);box.appendChild(b)}
+  // 놀거리를 누르면 아래 종류를 한꺼번에 찾고, 결과 위 단추로 하나만 골라 볼 수 있음
+  var play=document.getElementById("fPlay"),PLAY=window.CCC_PLAY=["오락실","볼링장","당구장","사격장","방탈출","보드게임카페","스크린야구","스크린골프"];
   function mark(){
+    var w=fW.value.trim(),isPlay=w==="놀거리"||PLAY.indexOf(w)>=0;
+    play.hidden=bar.hidden||!isPlay;
     document.getElementById("fWhere").textContent=(fA.value.trim()||"내 위치")+"에서 바로 찾아요";
-    [[chipsEl,fW.value.trim()||(bar.hidden?"":"맛집")],[document.getElementById("fAreas"),fA.value.trim()]].forEach(function(a){
+    [[play,w==="놀거리"?"전체":w],[chipsEl,isPlay?"놀거리":w||(bar.hidden?"":"맛집")],[document.getElementById("fAreas"),fA.value.trim()]].forEach(function(a){
       a[0].querySelectorAll(".chip").forEach(function(b){var on=b.textContent===a[1];b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)})});
   }
   // 동네를 적었으면 그 동네, 비웠으면 내 위치에서 찾음
@@ -344,7 +349,8 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:24px 20px calc
     else if(here&&watchId!=null)run(true);
     else locate();
   }
-  ["맛집","삼겹살","횟집","곱창","이자카야","포차","노래방","볼링장"].forEach(function(w){mk(chipsEl,w,function(){fW.value=w;go()})});
+  ["맛집","삼겹살","횟집","곱창","이자카야","포차","노래방","놀거리"].forEach(function(w){mk(chipsEl,w,function(){fW.value=w;go()})});
+  ["전체"].concat(PLAY).forEach(function(w){mk(play,w,function(){fW.value=w==="전체"?"놀거리":w;go()})});
   ["천안 두정동","천안 불당동","아산 배방","청주 성안길","대전 둔산동","강남역","홍대입구역"].forEach(function(w){
     mk(document.getElementById("fAreas"),w,function(){fA.value=w;if(bar.hidden)mark();else go()})}); // 아직 찾기 전이면 동네만 정해 둠
   fA.addEventListener("input",mark);fW.addEventListener("input",mark);
@@ -370,7 +376,7 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:24px 20px calc
   }
   function locate(){
     if(!navigator.geolocation){res.innerHTML='<p class="empty">이 기기에서는 내 위치를 쓸 수 없어요. 동네 이름을 적어 주세요.</p>';return}
-    showOut();near.hidden=true;bar.hidden=true;
+    showOut();near.hidden=true;bar.hidden=play.hidden=true;
     res.innerHTML='<p class="hint">내 위치를 찾는 중… 휴대폰에서 위치 허용을 물으면 "허용"을 눌러 주세요.</p>';
     window.CCC_HERE(function(h){
       here={x:h.x,y:h.y,acc:h.acc};
@@ -403,7 +409,7 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:24px 20px calc
       if(!o.list.length){res.innerHTML='<p class="empty">근처에서 못 찾았어요. 다른 말로 적어 보세요.</p>';near.hidden=true;return;}
       var demo=o.list[0].demo;
       res.innerHTML=(demo?'<p class="demo">지금은 연습 화면이라 가게를 예시로 보여 드려요.</p>':'')+
-        (demo?'':'<p class="hint" style="margin:0">'+(useHere?'가까운 순서예요.':'인기·정보가 많은 곳이 위에 나와요.')+' 사진은 가게 앞 거리 모습이라 옆 건물이 보일 수도 있어요.</p>')+
+        (demo?'':'<p class="hint" style="margin:0">'+(useHere?'가까운 순서예요.':what==="놀거리"?'종류별로 번갈아 보여 드려요.':'인기·정보가 많은 곳이 위에 나와요.')+' 사진은 가게 앞 거리 모습이라 옆 건물이 보일 수도 있어요.</p>')+
         o.list.map(function(p,i){return '<div class="card" id="near'+i+'">'+window.CCC_PLACE_HTML(p,useHere,useHere?i+1:0)+'</div>'}).join("");
       window.CCC_PV();
       if(useHere&&!demo&&window.CCC_NEAR_MAP){
